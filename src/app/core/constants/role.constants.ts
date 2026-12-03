@@ -34,6 +34,28 @@ export function isAdminRole(user: RoleIdentity | null | undefined): boolean {
   return normalizeRoleKey(user.role) === 'admin';
 }
 
+export const OPERATOR_ROLE_ROUTES: Record<string, { path: string; label: string; stage: string }> = {
+  HEAT_TREAT_OPERATOR: { path: '/operator/heat-treatment', label: 'Heat Treatment Workbench', stage: 'HEAT_TREATMENT' },
+  RUSTING_OPERATOR: { path: '/operator/rusting', label: 'Rusting Workbench', stage: 'RUSTING' },
+  CNC_OPERATOR: { path: '/operator/cnc', label: 'CNC Operator Workbench', stage: 'CNC_QC' },
+  VMC_OPERATOR: { path: '/operator/vmc', label: 'VMC Operator Workbench', stage: 'VMC_QC' },
+  COATING_OPERATOR: { path: '/operator/coating', label: 'Coating Operator Workbench', stage: 'COATING' },
+  DISPATCH_OPERATOR: { path: '/operator/dispatch', label: 'My Dispatch Queue', stage: 'DISPATCH_BILLING' },
+};
+
+export function getOperatorRouteConfig(user: RoleIdentity | null | undefined) {
+  const code = user?.role_code?.trim().toUpperCase() || '';
+  return OPERATOR_ROLE_ROUTES[code] || null;
+}
+
+export function getOperatorHomeRoute(user: RoleIdentity | null | undefined): string | null {
+  return getOperatorRouteConfig(user)?.path || null;
+}
+
+export function isDedicatedOperatorRole(user: RoleIdentity | null | undefined): boolean {
+  return !!getOperatorRouteConfig(user);
+}
+
 export const ROUTE_CARD_VIEW_PERMISSIONS = [
   'route_cards.view',
   'route_cards.create',
@@ -53,15 +75,15 @@ export const ROUTE_CARD_VIEW_PERMISSIONS = [
 ];
 
 export const ROUTE_CARD_STAGES = [
-  { key: 'QUOTE_PO', order: 1, label: 'Quote & Customer PO', shortLabel: 'Quote / PO', hasQcGate: false },
-  { key: 'RM_QC', order: 2, label: 'R.M. Issue + QC Gate', shortLabel: 'R.M. + QC', hasQcGate: true },
-  { key: 'HEAT_TREATMENT', order: 3, label: 'Heat Treat (5 Steps)', shortLabel: 'Heat Treat', hasQcGate: false },
-  { key: 'ROUGHING', order: 4, label: 'Roughing', shortLabel: 'Roughing', hasQcGate: false },
-  { key: 'CNC_QC', order: 5, label: 'CNC + QC Gate', shortLabel: 'CNC + QC', hasQcGate: true },
-  { key: 'VMC_QC', order: 6, label: 'VMC + QC Gate', shortLabel: 'VMC + QC', hasQcGate: true },
-  { key: 'COATING', order: 7, label: 'Coating', shortLabel: 'Coating', hasQcGate: false },
-  { key: 'FINAL_INSPECTION', order: 8, label: 'Final Inspection', shortLabel: 'Final QC', hasQcGate: true },
-  { key: 'MARKING', order: 9, label: 'Marking', shortLabel: 'Marking', hasQcGate: false },
-  { key: 'DISPATCH_BILLING', order: 10, label: 'Dispatch & Billing', shortLabel: 'Dispatch', hasQcGate: false },
-  { key: 'COMPLETED', order: 11, label: 'Completed', shortLabel: 'Completed', hasQcGate: false },
+  { key: 'QUOTE_PO', order: 1, label: 'Quote & Customer PO', shortLabel: 'Quote / PO', hasQcGate: false, isOptional: false },
+  { key: 'RM_QC', order: 2, label: 'R.M. Issue + QC Gate', shortLabel: 'R.M. + QC', hasQcGate: true, isOptional: false },
+  { key: 'HEAT_TREATMENT', order: 3, label: 'Heat Treat (Optional)', shortLabel: 'Heat Treat', hasQcGate: false, isOptional: true },
+  { key: 'RUSTING', order: 4, label: 'Rusting (Optional)', shortLabel: 'Rusting', hasQcGate: false, isOptional: true },
+  { key: 'CNC_QC', order: 5, label: 'CNC + QC Gate', shortLabel: 'CNC + QC', hasQcGate: true, isOptional: false },
+  { key: 'VMC_QC', order: 6, label: 'VMC + QC Gate', shortLabel: 'VMC + QC', hasQcGate: true, isOptional: false },
+  { key: 'COATING', order: 7, label: 'Coating (Optional)', shortLabel: 'Coating', hasQcGate: false, isOptional: true },
+  { key: 'FINAL_INSPECTION', order: 8, label: 'Final Inspection', shortLabel: 'Final QC', hasQcGate: true, isOptional: false },
+  { key: 'MARKING', order: 9, label: 'Marking', shortLabel: 'Marking', hasQcGate: false, isOptional: false },
+  { key: 'DISPATCH_BILLING', order: 10, label: 'Dispatch & Billing', shortLabel: 'Dispatch', hasQcGate: false, isOptional: false },
+  { key: 'COMPLETED', order: 11, label: 'Completed', shortLabel: 'Completed', hasQcGate: false, isOptional: false },
 ] as const;

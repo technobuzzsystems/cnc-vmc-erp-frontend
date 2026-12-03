@@ -12,7 +12,7 @@ import { NotificationService } from '../../core/services/notification.service';
     <div class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-slate-900">Machines Master (Roughing / CNC / VMC)</h1>
+          <h1 class="text-2xl font-bold text-slate-900">Machines Master (CNC / VMC / Rusting / HT)</h1>
           <p class="text-sm text-slate-500 mt-1">Manage shop-floor machines, hourly machining rates, running hours &amp; active route cards</p>
         </div>
         <button (click)="openForm()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700">+ Add Machine</button>
@@ -63,9 +63,9 @@ import { NotificationService } from '../../core/services/notification.service';
             <div class="space-y-3 text-sm">
               <input [(ngModel)]="form.name" placeholder="Machine Name *" class="w-full px-3 py-2 border rounded-xl" />
               <select [(ngModel)]="form.type" class="w-full px-3 py-2 border rounded-xl">
-                <option value="Roughing">Roughing</option>
                 <option value="CNC">CNC</option>
                 <option value="VMC">VMC</option>
+                <option value="Rusting">Rusting</option>
                 <option value="Heat Treatment">Heat Treatment</option>
                 <option value="Coating">Coating</option>
                 <option value="Marking">Marking</option>

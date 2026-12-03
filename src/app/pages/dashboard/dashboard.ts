@@ -15,7 +15,15 @@ import { ApiService } from '../../core/services/api.service';
           <h1 class="text-2xl font-bold tracking-tight text-slate-900">CNC &amp; VMC Live Production Dashboard</h1>
           <p class="text-sm text-slate-500 mt-1">Real-time 11-stage route card tracking, quality gates, RM stock &amp; profitability</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <a routerLink="/final-inspection-marking" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm">
+            Final QC &amp; Marking
+            @if (data(); as d) {
+              <span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] font-black">
+                {{ (d.kpis.final_inspection_queue || 0) + (d.kpis.marking_queue || 0) }}
+              </span>
+            }
+          </a>
           <a routerLink="/inquiries" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50">
             + New Quotation
           </a>
@@ -90,6 +98,89 @@ import { ApiService } from '../../core/services/api.service';
           </div>
         </div>
 
+        <!-- LIVE HEAT TREATMENT 5-PROCESS TRACKER (Admin Visibility of Process + Qty) -->
+        <div class="bg-white rounded-2xl border-2 border-amber-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Live Heat Treatment — 5-Process Status &amp; Qty Tracker</h2>
+              <p class="text-xs text-slate-500">Live updates from Heat Treatment Operator showing exactly which of the 5 processes each product is currently in &amp; Qty</p>
+            </div>
+            <a routerLink="/operator/heat-treatment" class="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-xl">
+              Open HT Workbench →
+            </a>
+          </div>
+
+          @if (!d.heat_treatment_live?.length) {
+            <p class="text-xs text-slate-500 bg-slate-50 rounded-xl p-4 text-center">
+              No active products are currently inside Heat Treatment.
+            </p>
+          } @else {
+            <div class="space-y-3">
+              @for (ht of d.heat_treatment_live; track ht.route_card_id) {
+                <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/30 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <a [routerLink]="['/route-cards', ht.route_card_id]" class="font-mono text-sm font-black text-amber-900 hover:underline">
+                        {{ ht.route_card_no }}
+                      </a>
+                      <span class="mx-1.5 text-slate-300">|</span>
+                      <span class="text-sm font-bold text-slate-900">{{ ht.part_name }}</span>
+                      <span class="ml-2 text-xs text-slate-500">({{ ht.customer_name }})</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                      <span class="px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-900 font-bold">
+                        {{ ht.party_name }} ({{ ht.mode }})
+                      </span>
+                      @if (ht.active_step) {
+                        <span
+                          class="px-2.5 py-1 rounded-full font-extrabold text-white"
+                          [ngClass]="ht.active_step.status === 'IN_PROGRESS' ? 'bg-amber-600' : 'bg-slate-700'"
+                        >
+                          {{ ht.active_step.status === 'IN_PROGRESS' ? '● IN PROCESS:' : 'Next:' }}
+                          #{{ ht.active_step.step_order }} {{ ht.active_step.process_name }} — {{ ht.active_step.qty }} Pcs
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- 5 Sub-Processes Visual Strip -->
+                  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    @for (st of ht.steps; track st.step_order) {
+                      <div
+                        class="p-2.5 rounded-xl border text-xs"
+                        [ngClass]="
+                          st.status === 'IN_PROGRESS'
+                            ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
+                            : st.status === 'COMPLETED'
+                            ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                            : st.status === 'SKIPPED'
+                            ? 'bg-slate-100 text-slate-400 border-slate-200'
+                            : 'bg-white text-slate-700 border-slate-200'
+                        "
+                      >
+                        <div class="flex items-center justify-between gap-1">
+                          <span class="font-extrabold">#{{ st.step_order }} {{ st.process_name }}</span>
+                        </div>
+                        <div class="mt-1 flex items-center justify-between text-[11px]">
+                          <span class="font-bold">{{ st.qty }} Pcs</span>
+                          <span class="uppercase font-extrabold text-[10px]">
+                            {{ st.status === 'IN_PROGRESS' ? 'IN PROCESS' : st.status }}
+                          </span>
+                        </div>
+                        @if (st.temperature_c || st.actual_hardness) {
+                          <div class="mt-0.5 text-[10px] opacity-90 truncate">
+                            {{ st.temperature_c ? (st.temperature_c + '°C') : '' }} {{ st.actual_hardness || '' }}
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
         <!-- Financials & Costing Row -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -159,7 +250,12 @@ import { ApiService } from '../../core/services/api.service';
                   <tr class="hover:bg-slate-50/70">
                     <td class="px-5 py-3 font-bold text-slate-900">{{ rc.route_card_no }}</td>
                     <td class="px-5 py-3 text-slate-700">{{ rc.customer_name || '—' }}</td>
-                    <td class="px-5 py-3 text-slate-700">{{ rc.part_name }}</td>
+                    <td class="px-5 py-3 text-slate-700">
+                      {{ rc.part_name }}
+                      @if (rc.dispatch_operator_name) {
+                        <span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Dispatch: {{ rc.dispatch_operator_name }}</span>
+                      }
+                    </td>
                     <td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">{{ rc.current_stage }}</span></td>
                     <td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">{{ rc.status }}</span></td>
                     <td class="px-5 py-3 font-semibold text-slate-700">{{ rc.good_qty }} / {{ rc.quantity }}</td>

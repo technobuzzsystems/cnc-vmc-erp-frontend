@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
-import { homeRedirectGuard } from './core/guards/role.guard';
+import { homeRedirectGuard, roleGuard } from './core/guards/role.guard';
 import { anyPermissionGuard, permissionGuard } from './core/guards/permission.guard';
 import { rolePermissionsUnsavedGuard } from './core/guards/unsaved-changes.guard';
 import { ROUTE_CARD_VIEW_PERMISSIONS } from './core/constants/role.constants';
@@ -40,6 +40,58 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/notifications/notifications').then((m) => m.NotificationsPageComponent),
       },
+      // Admin-Only: Final Inspection (Stage 8), Part Marking (Stage 9) & Dispatch Assignment (Stage 10)
+      {
+        path: 'final-inspection-marking',
+        canActivate: [roleGuard(['ADMIN', 'Admin'])],
+        loadComponent: () =>
+          import('./pages/final-inspection-marking/final-inspection-marking').then(
+            (m) => m.FinalInspectionMarkingComponent
+          ),
+      },
+      // Dedicated Shop-Floor Operator Workbenches (6 Roles)
+      {
+        path: 'operator/heat-treatment',
+        canActivate: [permissionGuard('workflow.heat_treatment.manage')],
+        data: { operatorStage: 'HEAT_TREATMENT' },
+        loadComponent: () =>
+          import('./pages/operator-workbench/operator-workbench').then((m) => m.OperatorWorkbenchComponent),
+      },
+      {
+        path: 'operator/rusting',
+        canActivate: [permissionGuard('workflow.roughing.manage')],
+        data: { operatorStage: 'RUSTING' },
+        loadComponent: () =>
+          import('./pages/operator-workbench/operator-workbench').then((m) => m.OperatorWorkbenchComponent),
+      },
+      {
+        path: 'operator/cnc',
+        canActivate: [permissionGuard(['workflow.cnc.manage', 'workflow.cnc_qc.manage'])],
+        data: { operatorStage: 'CNC_QC' },
+        loadComponent: () =>
+          import('./pages/operator-workbench/operator-workbench').then((m) => m.OperatorWorkbenchComponent),
+      },
+      {
+        path: 'operator/vmc',
+        canActivate: [permissionGuard(['workflow.vmc.manage', 'workflow.vmc_qc.manage'])],
+        data: { operatorStage: 'VMC_QC' },
+        loadComponent: () =>
+          import('./pages/operator-workbench/operator-workbench').then((m) => m.OperatorWorkbenchComponent),
+      },
+      {
+        path: 'operator/coating',
+        canActivate: [permissionGuard('workflow.coating.manage')],
+        data: { operatorStage: 'COATING' },
+        loadComponent: () =>
+          import('./pages/operator-workbench/operator-workbench').then((m) => m.OperatorWorkbenchComponent),
+      },
+      {
+        path: 'operator/dispatch',
+        canActivate: [permissionGuard('workflow.dispatch.manage')],
+        data: { operatorStage: 'DISPATCH_BILLING' },
+        loadComponent: () =>
+          import('./pages/operator-workbench/operator-workbench').then((m) => m.OperatorWorkbenchComponent),
+      },
       // Stage 1: Quotations & Cost Estimator
       {
         path: 'inquiries',
@@ -57,6 +109,12 @@ export const routes: Routes = [
         canActivate: [permissionGuard(ROUTE_CARD_VIEW_PERMISSIONS)],
         loadComponent: () =>
           import('./pages/route-cards/route-card-detail').then((m) => m.RouteCardDetailComponent),
+      },
+      // Central Process IN / OUT Stock Register (Heat Treat, Rusting, Coating)
+      {
+        path: 'process-inout',
+        canActivate: [permissionGuard(ROUTE_CARD_VIEW_PERMISSIONS)],
+        loadComponent: () => import('./pages/process-inout/process-inout').then((m) => m.ProcessInOutComponent),
       },
       // Stage 3: Raw Material Inventory & Traceability
       {

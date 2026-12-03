@@ -1,5 +1,5 @@
 import { AuthService } from '../services/auth.service';
-import { ROUTE_CARD_VIEW_PERMISSIONS } from '../constants/role.constants';
+import { getOperatorHomeRoute, ROUTE_CARD_VIEW_PERMISSIONS } from '../constants/role.constants';
 
 export interface LandingRouteOption {
   path: string;
@@ -20,6 +20,10 @@ export const LANDING_ROUTE_OPTIONS: LandingRouteOption[] = [
 ];
 
 export function resolveLandingRoute(auth: AuthService): string | null {
+  const operatorHome = getOperatorHomeRoute(auth.currentUser());
+  if (operatorHome) {
+    return operatorHome;
+  }
   for (const option of LANDING_ROUTE_OPTIONS) {
     if (option.canAccess(auth)) {
       return option.path;

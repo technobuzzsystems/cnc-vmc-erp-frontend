@@ -7,7 +7,12 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { PageTitleService } from '../../../core/services/page-title.service';
 import { GlobalSearchService, GlobalSearchResult } from '../../../core/services/global-search.service';
-import { isAdminRole, ROUTE_CARD_VIEW_PERMISSIONS } from '../../../core/constants/role.constants';
+import {
+  getOperatorRouteConfig,
+  isAdminRole,
+  isDedicatedOperatorRole,
+  ROUTE_CARD_VIEW_PERMISSIONS,
+} from '../../../core/constants/role.constants';
 import { AdminNotificationService, AdminNotification } from '../../../core/services/admin-notification.service';
 import { presentAlertNotification, relativeTimeLabel } from '../../../core/utils/alert-notification';
 
@@ -141,6 +146,7 @@ export class SidebarIconComponent {
       folder: 'Folder',
       wrench: 'Wrench',
       truck: 'Truck',
+      dispatch: 'Truck',
       invoice: 'Receipt',
       'log-out': 'LogOut',
       'chevron-right': 'ChevronRight',
@@ -644,6 +650,27 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   private buildMenuSections(): MenuSection[] {
+    const user = this.auth.currentUser();
+    const opConfig = getOperatorRouteConfig(user);
+
+    // Dedicated Shop-Floor Operators get a focused, zero-clutter workbench sidebar
+    if (isDedicatedOperatorRole(user) && opConfig) {
+      const opItems: MenuItem[] = [
+        { label: opConfig.label, path: opConfig.path, icon: 'wrench', iconClass: '', exact: true },
+        { label: 'Route Cards', path: '/route-cards', icon: 'routecard', iconClass: '', permission: ROUTE_CARD_VIEW_PERMISSIONS },
+      ];
+      if (['HEAT_TREATMENT', 'RUSTING', 'COATING'].includes(opConfig.stage)) {
+        opItems.push({ label: 'Process IN / OUT Stock', path: '/process-inout', icon: 'dispatch', iconClass: '' });
+      }
+      if (['RUSTING', 'CNC_QC', 'VMC_QC', 'COATING'].includes(opConfig.stage)) {
+        opItems.push({ label: 'Scrap & Rejections', path: '/scrap-logs', icon: 'wrench', iconClass: '', permission: 'scrap_logs.view' });
+      }
+      if (opConfig.stage === 'DISPATCH_BILLING') {
+        opItems.push({ label: 'GST Invoices', path: '/invoices', icon: 'invoice', iconClass: '', permission: 'invoice.view' });
+      }
+      return [{ title: 'Shop-Floor Workbench', items: opItems.filter((i) => this.canShowMenuItem(i)) }];
+    }
+
     const mainItems: MenuItem[] = [
       { label: 'Dashboard', path: '/dashboard', icon: 'dashboard', iconClass: '', exact: true },
       { label: 'Quotations', path: '/inquiries', icon: 'quote', iconClass: '', permission: ['inquiries.view', 'quotation.view'] },
@@ -652,11 +679,31 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
     const prodItems: MenuItem[] = [
       { label: 'Route Cards (11-Stage)', path: '/route-cards', icon: 'routecard', iconClass: '', permission: ROUTE_CARD_VIEW_PERMISSIONS },
+      ...(this.isAdminUser()
+        ? [{ label: 'Final QC & Marking', path: '/final-inspection-marking', icon: 'roles', iconClass: '' }]
+        : []),
+      { label: 'Process IN / OUT Stock', path: '/process-inout', icon: 'dispatch', iconClass: '', permission: ROUTE_CARD_VIEW_PERMISSIONS },
       { label: 'Raw Material Stock', path: '/rm-inventory', icon: 'package', iconClass: '', permission: ['rm_inventory.view', 'route_cards.view'] },
       { label: 'Scrap & Rejections', path: '/scrap-logs', icon: 'wrench', iconClass: '', permission: ['scrap_logs.view', 'route_cards.view'] },
       { label: 'Machines (CNC / VMC)', path: '/machines', icon: 'machines', iconClass: '', permission: 'machines.view' },
       { label: 'Material Grades', path: '/materials', icon: 'folder', iconClass: '', permission: 'materials.view' },
     ].filter((i) => this.canShowMenuItem(i));
+
+    if (this.isAdminUser()) {
+      prodItems.push({
+        label: 'Operator Workbenches',
+        icon: 'wrench',
+        iconClass: '',
+        children: [
+          { label: 'Heat Treatment (5-Proc)', path: '/operator/heat-treatment', icon: 'wrench', iconClass: '' },
+          { label: 'Rusting + QC', path: '/operator/rusting', icon: 'wrench', iconClass: '' },
+          { label: 'CNC + QC Gate', path: '/operator/cnc', icon: 'wrench', iconClass: '' },
+          { label: 'VMC + QC Gate', path: '/operator/vmc', icon: 'wrench', iconClass: '' },
+          { label: 'Coating + QC', path: '/operator/coating', icon: 'wrench', iconClass: '' },
+          { label: 'Dispatch Queue', path: '/operator/dispatch', icon: 'dispatch', iconClass: '' },
+        ],
+      });
+    }
 
     const procurementGroup = this.procurementGroup();
     if (procurementGroup) prodItems.push(procurementGroup);

@@ -14,9 +14,9 @@ import { NotificationService } from '../../core/services/notification.service';
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-slate-900">Stage 1: Quotations &amp; Cost Estimation</h1>
-          <p class="text-sm text-slate-500 mt-1">Create quotes, calculate RM + Heat Treat + Roughing/CNC/VMC + Coating cost, download Quotation PDF &amp; convert to 11-Stage Route Card</p>
+          <p class="text-sm text-slate-500 mt-1">Create quotes, estimate RM + Heat Treat (Optional) + Rusting (Optional) + CNC/VMC + Coating (Optional), download PDF &amp; convert to Route Card</p>
         </div>
-        <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm">
+        <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
           + New Quotation
         </button>
       </div>
@@ -74,14 +74,14 @@ import { NotificationService } from '../../core/services/notification.service';
                   </td>
                   <td class="px-4 py-3 text-right">
                     <div class="flex items-center justify-end gap-1.5 flex-wrap">
-                      <button (click)="openEstimateModal(inq)" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">
+                      <button (click)="openEstimateModal(inq)" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 cursor-pointer">
                         Cost Sheet
                       </button>
-                      <button (click)="openPdf(inq.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200">
+                      <button (click)="openPdf(inq.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">
                         PDF
                       </button>
                       @if (inq.status !== 'Converted') {
-                        <button (click)="openConvertModal(inq)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
+                        <button (click)="openConvertModal(inq)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer">
                           Convert → Route Card
                         </button>
                       }
@@ -135,18 +135,18 @@ import { NotificationService } from '../../core/services/notification.service';
         <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h2 class="text-lg font-bold text-slate-900">CNC &amp; VMC Cost Sheet — {{ target.inquiry_code }}</h2>
+            <p class="text-xs text-slate-500">Enter <strong>0</strong> for optional processes (Heat Treat, Rusting, Coating) if not required for this job.</p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
               <div><label class="text-xs font-bold text-slate-500">Quantity</label><input type="number" [(ngModel)]="estForm.quantity" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">RM Weight (kg)</label><input type="number" [(ngModel)]="estForm.rm_weight_kg" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">RM Rate (₹/kg)</label><input type="number" [(ngModel)]="estForm.rm_rate_per_kg" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">Heat Treat (₹)</label><input type="number" [(ngModel)]="estForm.heat_treatment_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">Roughing Hrs</label><input type="number" [(ngModel)]="estForm.roughing_hours" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">Roughing ₹/hr</label><input type="number" [(ngModel)]="estForm.roughing_rate" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+              <div><label class="text-xs font-bold text-amber-700">Heat Treat (₹, Optional)</label><input type="number" [(ngModel)]="estForm.heat_treatment_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+              <div><label class="text-xs font-bold text-orange-700">Rusting (₹, Optional)</label><input type="number" [(ngModel)]="estForm.rusting_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+              <div><label class="text-xs font-bold text-emerald-700">Coating (₹, Optional)</label><input type="number" [(ngModel)]="estForm.coating_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">CNC Hrs</label><input type="number" [(ngModel)]="estForm.cnc_hours" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">CNC ₹/hr</label><input type="number" [(ngModel)]="estForm.cnc_rate" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">VMC Hrs</label><input type="number" [(ngModel)]="estForm.vmc_hours" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">VMC ₹/hr</label><input type="number" [(ngModel)]="estForm.vmc_rate" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">Coating Cost (₹)</label><input type="number" [(ngModel)]="estForm.coating_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">Marking Cost (₹)</label><input type="number" [(ngModel)]="estForm.marking_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">Profit Margin (%)</label><input type="number" [(ngModel)]="estForm.profit_margin_pct" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
             </div>
@@ -161,31 +161,114 @@ import { NotificationService } from '../../core/services/notification.service';
       <!-- 1-Click Convert to Customer PO & Route Card Modal -->
       @if (convertTarget(); as target) {
         <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+          <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h2 class="text-lg font-bold text-slate-900">Convert Quote {{ target.inquiry_code }} → Route Card</h2>
             <div class="grid grid-cols-2 gap-3 text-sm">
               <input [(ngModel)]="convertForm.customer_po_no" placeholder="Customer PO Number *" class="px-3 py-2 border rounded-xl" />
               <input type="date" [(ngModel)]="convertForm.due_date" class="px-3 py-2 border rounded-xl" />
-              <select [(ngModel)]="convertForm.priority" class="px-3 py-2 border rounded-xl">
+              <select [(ngModel)]="convertForm.priority" class="col-span-2 px-3 py-2 border rounded-xl">
                 <option value="Normal">Priority: Normal</option>
                 <option value="High">Priority: High</option>
                 <option value="Urgent">Priority: Urgent</option>
               </select>
-              <select [(ngModel)]="convertForm.coating_type" class="px-3 py-2 border rounded-xl">
-                <option value="Black Oxide">Black Oxide</option>
-                <option value="Zinc Plating">Zinc Plating</option>
-                <option value="Hard Chrome">Hard Chrome</option>
-                <option value="Anodizing">Anodizing</option>
-                <option value="None">No Coating</option>
-              </select>
-              <label class="col-span-2 flex items-center gap-2 font-semibold text-slate-700">
-                <input type="checkbox" [(ngModel)]="convertForm.heat_treatment_required" />
-                Include 5-Stage Heat Treatment
-              </label>
             </div>
+
+            <!-- Optional Process Configuration -->
+            <div class="space-y-3 border-t pt-3">
+              <p class="text-xs font-bold uppercase text-slate-500">Optional Processes (Check only if required for this job)</p>
+
+              <!-- 1. Heat Treatment -->
+              <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="convertForm.heat_treatment_required" />
+                  Heat Treatment Required?
+                </label>
+                @if (convertForm.heat_treatment_required) {
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <select [(ngModel)]="convertForm.heat_treatment_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="IN_HOUSE">Mode: In-House</option>
+                      <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                    </select>
+                    @if (convertForm.heat_treatment_mode === 'VENDOR') {
+                      <select [(ngModel)]="convertForm.heat_treatment_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                        <option value="">Select HT Vendor</option>
+                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                      </select>
+                    } @else {
+                      <input [(ngModel)]="convertForm.heat_treatment_department" placeholder="In-House Furnace / Dept" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- 2. Rusting -->
+              <div class="p-3 rounded-xl border border-orange-200 bg-orange-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="convertForm.rusting_required" />
+                  Rusting Required?
+                </label>
+                @if (convertForm.rusting_required) {
+                  <div class="grid grid-cols-3 gap-2 text-xs">
+                    <select [(ngModel)]="convertForm.rusting_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="Anti-Rust Oil Dip">Anti-Rust Oil Dip</option>
+                      <option value="De-Rusting / Pickling">De-Rusting / Pickling</option>
+                      <option value="Rust Preventive Treatment">Rust Preventive</option>
+                      <option value="Passivation">Passivation</option>
+                      <option value="Shot Blasting / Rust Removal">Shot Blasting</option>
+                    </select>
+                    <select [(ngModel)]="convertForm.rusting_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="IN_HOUSE">In-House</option>
+                      <option value="VENDOR">Outsourced (Vendor)</option>
+                    </select>
+                    @if (convertForm.rusting_mode === 'VENDOR') {
+                      <select [(ngModel)]="convertForm.rusting_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                        <option value="">Select Vendor</option>
+                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                      </select>
+                    } @else {
+                      <input [(ngModel)]="convertForm.rusting_department" placeholder="In-House Bay" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- 3. Coating -->
+              <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="convertForm.coating_required" />
+                  Coating Required?
+                </label>
+                @if (convertForm.coating_required) {
+                  <div class="grid grid-cols-3 gap-2 text-xs">
+                    <select [(ngModel)]="convertForm.coating_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="Black Oxide">Black Oxide</option>
+                      <option value="Zinc Plating">Zinc Plating</option>
+                      <option value="Hard Chrome">Hard Chrome</option>
+                      <option value="Nickel Plating">Nickel Plating</option>
+                      <option value="Anodizing">Anodizing</option>
+                      <option value="Powder Coating">Powder Coating</option>
+                      <option value="Phosphating">Phosphating</option>
+                    </select>
+                    <select [(ngModel)]="convertForm.coating_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="VENDOR">Outsourced (Vendor)</option>
+                      <option value="IN_HOUSE">In-House</option>
+                    </select>
+                    @if (convertForm.coating_mode === 'VENDOR') {
+                      <select [(ngModel)]="convertForm.coating_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                        <option value="">Select Vendor</option>
+                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                      </select>
+                    } @else {
+                      <input [(ngModel)]="convertForm.coating_department" placeholder="In-House Shop" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+
             <div class="flex justify-end gap-2 pt-2">
               <button (click)="convertTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold">Cancel</button>
-              <button (click)="confirmConvert()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Generate 11-Stage Route Card</button>
+              <button (click)="confirmConvert()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Generate Route Card</button>
             </div>
           </div>
         </div>
@@ -200,6 +283,7 @@ export class InquiriesComponent implements OnInit {
 
   inquiries = signal<any[]>([]);
   customers = signal<any[]>([]);
+  vendors = signal<any[]>([]);
   search = '';
   statusFilter = '';
 
@@ -208,13 +292,34 @@ export class InquiriesComponent implements OnInit {
   convertTarget = signal<any>(null);
 
   createForm: any = { customer_id: '', company_name: '', mobile: '', email: '', part_name: '', part_number: '', material_grade: '', quantity: 10, notes: '' };
-  estForm: any = { quantity: 10, rm_weight_kg: 20, rm_rate_per_kg: 145, heat_treatment_cost: 2000, roughing_hours: 2, roughing_rate: 450, cnc_hours: 4, cnc_rate: 850, vmc_hours: 4, vmc_rate: 1200, coating_cost: 1500, marking_cost: 500, profit_margin_pct: 20 };
-  convertForm: any = { customer_po_no: '', due_date: '', priority: 'Normal', coating_type: 'Black Oxide', heat_treatment_required: true };
+  estForm: any = { quantity: 10, rm_weight_kg: 20, rm_rate_per_kg: 145, heat_treatment_cost: 0, rusting_cost: 0, cnc_hours: 4, cnc_rate: 850, vmc_hours: 4, vmc_rate: 1200, coating_cost: 0, marking_cost: 500, profit_margin_pct: 20 };
+  convertForm: any = {
+    customer_po_no: '',
+    due_date: '',
+    priority: 'Normal',
+    heat_treatment_required: true,
+    heat_treatment_mode: 'IN_HOUSE',
+    heat_treatment_vendor_id: '',
+    heat_treatment_department: '',
+    rusting_required: false,
+    rusting_type: 'Anti-Rust Oil Dip',
+    rusting_mode: 'IN_HOUSE',
+    rusting_vendor_id: '',
+    rusting_department: '',
+    coating_required: true,
+    coating_type: 'Black Oxide',
+    coating_mode: 'VENDOR',
+    coating_vendor_id: '',
+    coating_department: '',
+  };
 
   ngOnInit(): void {
     this.loadInquiries();
     this.api.get<any>('customers', { limit: 200 }).subscribe({
       next: (res) => this.customers.set(res.customers || []),
+    });
+    this.api.get<any>('vendors', { limit: 200 }).subscribe({
+      next: (res) => this.vendors.set(res.vendors || res.data || []),
     });
   }
 
@@ -250,14 +355,13 @@ export class InquiriesComponent implements OnInit {
       quantity: inq.quantity || 10,
       rm_weight_kg: inq.latest_estimation?.rm_weight_kg || 20,
       rm_rate_per_kg: inq.latest_estimation?.rm_rate_per_kg || 145,
-      heat_treatment_cost: inq.latest_estimation?.heat_treatment_cost || 2000,
-      roughing_hours: inq.latest_estimation?.roughing_hours || 2,
-      roughing_rate: inq.latest_estimation?.roughing_rate || 450,
+      heat_treatment_cost: inq.latest_estimation?.heat_treatment_cost ?? 2000,
+      rusting_cost: inq.latest_estimation?.rusting_cost ?? 0,
       cnc_hours: inq.latest_estimation?.cnc_hours || 4,
       cnc_rate: inq.latest_estimation?.cnc_rate || 850,
       vmc_hours: inq.latest_estimation?.vmc_hours || 4,
       vmc_rate: inq.latest_estimation?.vmc_rate || 1200,
-      coating_cost: inq.latest_estimation?.coating_cost || 1500,
+      coating_cost: inq.latest_estimation?.coating_cost ?? 1500,
       marking_cost: inq.latest_estimation?.marking_cost || 500,
       profit_margin_pct: inq.latest_estimation?.profit_margin_pct || 20,
     };
@@ -278,16 +382,39 @@ export class InquiriesComponent implements OnInit {
   }
 
   openConvertModal(inq: any): void {
-    this.convertForm = { customer_po_no: '', due_date: '', priority: 'Normal', coating_type: 'Black Oxide', heat_treatment_required: true };
+    const est = inq.latest_estimation || {};
+    this.convertForm = {
+      customer_po_no: '',
+      due_date: '',
+      priority: 'Normal',
+      heat_treatment_required: Number(est.heat_treatment_cost || 0) > 0,
+      heat_treatment_mode: 'IN_HOUSE',
+      heat_treatment_vendor_id: '',
+      heat_treatment_department: '',
+      rusting_required: Number(est.rusting_cost || 0) > 0,
+      rusting_type: 'Anti-Rust Oil Dip',
+      rusting_mode: 'IN_HOUSE',
+      rusting_vendor_id: '',
+      rusting_department: '',
+      coating_required: Number(est.coating_cost || 0) > 0,
+      coating_type: 'Black Oxide',
+      coating_mode: 'VENDOR',
+      coating_vendor_id: '',
+      coating_department: '',
+    };
     this.convertTarget.set(inq);
   }
 
   confirmConvert(): void {
     const target = this.convertTarget();
     if (!target) return;
-    this.api.post<any>(`inquiries/${target.id}/convert-to-route-card`, this.convertForm).subscribe({
+    const payload = { ...this.convertForm };
+    if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
+    if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
+    if (!payload.coating_vendor_id) delete payload.coating_vendor_id;
+    this.api.post<any>(`inquiries/${target.id}/convert-to-route-card`, payload).subscribe({
       next: (res) => {
-        this.notify.success('Converted to 11-Stage Route Card!');
+        this.notify.success('Converted to Route Card!');
         this.convertTarget.set(null);
         if (res.routeCard?.id) {
           this.router.navigate(['/route-cards', res.routeCard.id]);

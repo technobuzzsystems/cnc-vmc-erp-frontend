@@ -20,7 +20,6 @@ interface CustomerItem {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
-  cutting_rate?: string | null;
   is_blocked?: boolean;
   blocked_reason?: string | null;
 }
@@ -277,23 +276,6 @@ interface CustomerListResponse {
               <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500"></textarea>
             </div>
 
-            @if (canManageCustomerRate()) {
-              <div class="space-y-3 pt-2 border-t border-gray-100">
-                <p class="text-xs font-semibold text-gray-700">Customer Rate Master</p>
-                @for (field of rateFields; track field.key) {
-                  <div>
-                    <label class="block text-gray-500 mb-1">{{ field.label }}</label>
-                    <input type="text" inputmode="decimal"
-                           [(ngModel)]="newRates[field.key]"
-                           [name]="field.key"
-                           [placeholder]="field.placeholder"
-                           class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
-                  </div>
-                }
-                <p class="text-[10px] text-gray-500">Cutting rate pre-fills job cost at Add Charges for jobs without a PO. Material rate is set in Material Master.</p>
-              </div>
-            }
-
             <div class="flex justify-end gap-3 pt-3">
               <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
@@ -375,16 +357,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
   newEmail = '';
   newGST = '';
   newAddress = '';
-  newRates: Record<'cutting_rate', string> = {
-    cutting_rate: '',
-  };
-  readonly rateFields = [
-    { key: 'cutting_rate' as const, label: 'Cutting Rate (₹ per mm × thickness)', placeholder: 'e.g. 0.015' },
-  ];
-
-  canManageCustomerRate(): boolean {
-    return this.auth.hasPermission('customers.rate.manage');
-  }
 
   // Invoice & Payment State
   selectedInvoiceId = signal<number | null>(null);
@@ -535,9 +507,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = '';
     this.newGST = '';
     this.newAddress = '';
-    this.newRates = {
-      cutting_rate: '',
-    };
     this.showCreateModal.set(true);
   }
 
@@ -550,9 +519,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = c.email || '';
     this.newGST = c.gst_number || '';
     this.newAddress = c.address || '';
-    this.newRates = {
-      cutting_rate: c.cutting_rate ?? '',
-    };
     this.showCreateModal.set(true);
   }
 
@@ -618,13 +584,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
       gst_number: this.newGST,
       address: this.newAddress,
     };
-
-    if (this.canManageCustomerRate()) {
-      this.rateFields.forEach(({ key }) => {
-        const value = this.newRates[key].trim();
-        payload[key] = value || null;
-      });
-    }
 
     if (this.editCustomerId) {
       this.api.put<any>(`customers/${this.editCustomerId}`, payload).subscribe({

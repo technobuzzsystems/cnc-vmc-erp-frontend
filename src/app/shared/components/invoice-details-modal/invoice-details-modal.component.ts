@@ -16,13 +16,75 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { InvoiceDetail } from '../../../features/invoicing-workflow/models/invoice.model';
-import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
+
+export interface InvoiceItemRow {
+  id?: number;
+  description: string;
+  hsn_code?: string;
+  quantity: number;
+  unit?: string;
+  rate: number;
+  tax_rate?: number;
+  tax_amount?: number;
+  amount: number;
+}
+
+export interface InvoiceRouteCardSummary {
+  id: number;
+  route_card_no?: string;
+  part_name?: string;
+  part_no?: string;
+  customer_po_no?: string;
+  subtotal?: number;
+  tax_amount?: number;
+  total_amount?: number;
+}
+
+export interface InvoiceDetail {
+  id: number;
+  invoice_number: string;
+  invoice_type: string;
+  customer_id?: number;
+  route_card_id?: number | null;
+  packing_list_no?: string | null;
+  challan_no?: string | null;
+  gate_pass_no?: string | null;
+  transporter_name?: string | null;
+  vehicle_no?: string | null;
+  subtotal: number;
+  discount?: number;
+  taxable_amount?: number;
+  tax_rate_pct?: number;
+  tax_amount: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  other_charges?: number;
+  round_off?: number;
+  total_amount: number;
+  paid_amount?: number;
+  balance_due?: number;
+  status: string;
+  invoice_date?: string;
+  due_date?: string | null;
+  customer?: {
+    id: number;
+    company_name: string;
+    name?: string;
+    mobile?: string;
+    email?: string;
+    gst_number?: string;
+    address?: string;
+  } | null;
+  routeCard?: InvoiceRouteCardSummary | null;
+  routeCards?: InvoiceRouteCardSummary[];
+  items?: InvoiceItemRow[];
+}
 
 @Component({
   selector: 'app-invoice-details-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintComponent, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invoice-details-modal.component.html',
   styleUrl: './invoice-details-modal.component.scss',
@@ -37,12 +99,10 @@ export class InvoiceDetailsModalComponent implements OnInit, OnChanges {
   @Output() close = new EventEmitter<void>();
   @Output() paymentRecorded = new EventEmitter<void>();
 
-  // State signals
   loading = signal<boolean>(true);
   invoice = signal<InvoiceDetail | null>(null);
   paymentSubmitting = signal<boolean>(false);
 
-  // Form fields
   paymentAmount: number | '' = '';
   paymentMode: 'Cash' | 'Bank Transfer' | 'UPI' | 'Cheque' = 'Bank Transfer';
   paymentReference = '';
@@ -70,7 +130,8 @@ export class InvoiceDetailsModalComponent implements OnInit, OnChanges {
       next: (inv) => {
         this.invoice.set(inv);
         this.loading.set(false);
-        this.paymentAmount = inv.status === 'Paid' ? '' : Number(inv.total_amount);
+        const remaining = inv.balance_due != null ? Number(inv.balance_due) : Number(inv.total_amount);
+        this.paymentAmount = inv.status === 'Paid' ? '' : remaining;
       },
       error: () => {
         this.notification.error('Error fetching invoice details.');
@@ -78,6 +139,18 @@ export class InvoiceDetailsModalComponent implements OnInit, OnChanges {
         this.onClose();
       },
     });
+  }
+
+  linkedRouteCards(): InvoiceRouteCardSummary[] {
+    const inv = this.invoice();
+    if (!inv) return [];
+    if (inv.routeCards && inv.routeCards.length > 0) {
+      return inv.routeCards;
+    }
+    if (inv.routeCard) {
+      return [inv.routeCard];
+    }
+    return [];
   }
 
   submitPayment(): void {
@@ -123,72 +196,8 @@ export class InvoiceDetailsModalComponent implements OnInit, OnChanges {
 
   printInvoice(): void {
     const inv = this.invoice();
-    if (!inv) return;
-
-    const printArea = document.getElementById('invoice-print-section');
-    if (!printArea) {
-      window.print();
-      return;
-    }
-
-    const printWindow = window.open('', '_blank', 'width=850,height=950');
-    if (!printWindow) {
-      window.print();
-      return;
-    }
-
-    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-      .map((el) => el.outerHTML)
-      .join('\n');
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${inv.invoice_number || 'Invoice'} - Print</title>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          ${styles}
-          <style>
-            @page {
-              size: A4 portrait;
-              margin: 8mm;
-            }
-            html, body {
-              background: #ffffff !important;
-              color: #000000 !important;
-              margin: 0 !important;
-              padding: 0 !important;
-              height: 100%;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-            }
-            body > .print-container {
-              width: 100% !important;
-              max-width: none !important;
-              margin: 0 !important;
-              padding: 0 !important;
-              border: none !important;
-              box-shadow: none !important;
-            }
-          </style>
-        </head>
-        <body>
-          ${printArea.innerHTML}
-          <script>
-            window.onload = function() {
-              window.focus();
-              setTimeout(function() {
-                window.print();
-                window.close();
-              }, 250);
-            };
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    if (!inv?.id) return;
+    this.api.openPdf(`pdf/invoice/${inv.id}`);
   }
 
   onClose(): void {

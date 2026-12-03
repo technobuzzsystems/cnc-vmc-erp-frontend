@@ -87,16 +87,16 @@ export class NotificationsPageComponent implements OnInit {
       this.adminNotifications.markAsRead(notification.id);
     }
 
-    if (notification.link_type === 'job_card' && notification.link_id) {
-      this.router.navigate(['/job-cards', notification.link_id]);
+    if ((notification.link_type === 'route_card' || notification.link_type === 'job_card') && notification.link_id) {
+      this.router.navigate(['/route-cards', notification.link_id]);
       return;
     }
     if (notification.link_type === 'customer' && notification.link_id) {
       this.router.navigate(['/customers', notification.link_id]);
       return;
     }
-    if (notification.link_type === 'sheet_stock') {
-      this.router.navigate(['/sheet-inventory']);
+    if (notification.link_type === 'rm_stock' || notification.link_type === 'sheet_stock') {
+      this.router.navigate(['/rm-inventory']);
     }
   }
 }

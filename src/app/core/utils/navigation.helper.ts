@@ -1,5 +1,5 @@
 import { AuthService } from '../services/auth.service';
-import { canAccessJobCardRegister } from '../constants/role.constants';
+import { ROUTE_CARD_VIEW_PERMISSIONS } from '../constants/role.constants';
 
 export interface LandingRouteOption {
   path: string;
@@ -8,11 +8,11 @@ export interface LandingRouteOption {
 
 export const LANDING_ROUTE_OPTIONS: LandingRouteOption[] = [
   { path: '/dashboard', canAccess: (auth) => auth.permissions().length > 0 },
-  { path: '/production/invoicing/pending', canAccess: (auth) => auth.hasPermission('production.invoicing.manage') },
-  { path: '/production/dispatch/ready-for-dispatch', canAccess: (auth) => auth.hasPermission('production.dispatch.manage') || auth.hasPermission('production.dispatch.assign') || auth.hasPermission('production.dispatch.view') },
+  { path: '/route-cards', canAccess: (auth) => ROUTE_CARD_VIEW_PERMISSIONS.some((p) => auth.hasPermission(p)) },
+  { path: '/inquiries', canAccess: (auth) => auth.hasPermission('inquiries.view') || auth.hasPermission('quotation.view') },
+  { path: '/rm-inventory', canAccess: (auth) => auth.hasPermission('rm_inventory.view') },
+  { path: '/invoices', canAccess: (auth) => auth.hasPermission('invoice.view') },
   { path: '/purchase-orders', canAccess: (auth) => auth.hasPermission('purchase_orders.view') },
-  { path: '/inquiries', canAccess: (auth) => auth.hasPermission('inquiries.view') },
-  { path: '/job-cards', canAccess: (auth) => canAccessJobCardRegister(auth) },
   { path: '/customers', canAccess: (auth) => auth.hasPermission('customers.view') },
   { path: '/users', canAccess: (auth) => auth.hasPermission('users.view') },
   { path: '/roles', canAccess: (auth) => auth.hasPermission('roles.view') },

@@ -156,7 +156,7 @@ interface POLineItem {
           <div class="bg-white border-b border-slate-200 px-5 py-3 flex justify-between items-center shrink-0">
             <div>
               <div class="flex items-center gap-3 mb-1">
-                <h1 class="text-[16px] font-bold text-slate-900 uppercase tracking-tight">Laser ERP</h1>
+                <h1 class="text-[16px] font-bold text-slate-900 uppercase tracking-tight">CNC &amp; VMC ERP</h1>
                 <span class="text-slate-300">|</span>
                 <h2 class="text-[14px] font-semibold text-slate-700">Purchase Order · PO-{{ selectedPODetails().po_number }}</h2>
                 <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest ml-2"

@@ -24,7 +24,6 @@ interface CustomerDetail {
   address?: string;
   outstanding_amount: number;
   credit_balance?: number;
-  cutting_rate?: string | null;
   is_blocked?: boolean;
   blocked_at?: string | null;
   blocked_reason?: string | null;
@@ -33,14 +32,15 @@ interface CustomerDetail {
 
 interface CustomerJob {
   id: number;
-  job_number: string;
+  route_card_no?: string;
+  job_number?: string;
+  part_name?: string;
+  part_no?: string;
+  material_grade?: string;
+  current_stage?: string;
   status: string;
-  material_name: string;
-  thickness_mm: number;
-  job_date?: string;
-  job_qty?: number | null;
-  billing_date?: string;
-  date_of_dispatch?: string;
+  quantity?: number | null;
+  dispatch_date?: string;
   created_at?: string;
 }
 
@@ -49,7 +49,8 @@ interface CustomerJobsResponse {
   total: number;
   page: number;
   limit: number;
-  jobCards: CustomerJob[];
+  routeCards?: CustomerJob[];
+  jobCards?: CustomerJob[];
 }
 
 interface LedgerInvoice {
@@ -225,7 +226,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
               </svg>
-              <span>Job Cards</span>
+              <span>Route Cards</span>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
                     [ngClass]="activeTab() === 'jobs' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'">
                 {{ jobsTotal() }}
@@ -364,47 +365,8 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
 
               </div>
 
-              <!-- Right 1 Col: Rate Settings & Financial Summary -->
+              <!-- Right 1 Col: Financial Summary -->
               <div class="space-y-6">
-                
-                <!-- Customer Rate Master -->
-                @if (canManageCustomerRate()) {
-                  <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
-                    <h3 class="font-bold text-sm text-slate-900">Customer Rate Master</h3>
-                    <p class="text-xs text-slate-400 mt-1 mb-4">
-                      Cutting rate is customer-specific (₹ per mm × thickness). Material rate comes from Material Master. Punch cost comes from the production report. Bending is entered manually on the job card.
-                    </p>
-
-                    <div class="space-y-3">
-                      @for (field of rateFields; track field.key) {
-                        <div>
-                          <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
-                            {{ field.label }}
-                          </label>
-                          <div class="relative">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
-                            <input type="text" inputmode="decimal"
-                                   [(ngModel)]="editRates[field.key]"
-                                   [placeholder]="field.placeholder"
-                                   class="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-semibold outline-none focus:bg-white focus:border-emerald-500 transition-all" />
-                          </div>
-                        </div>
-                      }
-
-                      <button type="button" (click)="saveCustomerRates()" [disabled]="savingRate()"
-                              class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                        @if (savingRate()) {
-                          <span class="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
-                        }
-                        <span>{{ savingRate() ? 'Saving...' : 'Save Customer Rates' }}</span>
-                      </button>
-
-                      <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
-                        After cutting QC or bending QC, jobs without a PO go to Add Charges. These rates pre-fill that cost breakdown. Jobs with a PO skip charges and go straight to invoicing.
-                      </p>
-                    </div>
-                  </div>
-                }
 
                 <!-- Financial Summary Quick Card -->
                 <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
@@ -430,7 +392,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                       <span class="font-semibold text-slate-800">{{ invoiceTotal() }}</span>
                     </div>
                     <div class="flex justify-between items-center text-xs">
-                      <span class="text-slate-500">Total Job Cards:</span>
+                      <span class="text-slate-500">Total Route Cards:</span>
                       <span class="font-semibold text-slate-800">{{ jobsTotal() }}</span>
                     </div>
                   </div>
@@ -449,14 +411,14 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
             </div>
           }
 
-          <!-- Tab 2: Job Cards -->
+          <!-- Tab 2: Route Cards -->
           @if (activeTab() === 'jobs') {
             <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-5">
               
               <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <h3 class="font-bold text-sm text-slate-900">Job Cards History</h3>
-                  <p class="text-xs text-slate-400 mt-0.5">Click any record to inspect full job workflow</p>
+                  <h3 class="font-bold text-sm text-slate-900">Route Cards History</h3>
+                  <p class="text-xs text-slate-400 mt-0.5">Click any record to inspect full 11-stage CNC &amp; VMC workflow</p>
                 </div>
 
                 <div class="w-full sm:w-72 relative">
@@ -464,7 +426,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
                   <input type="text" [(ngModel)]="jobSearchQuery" (ngModelChange)="onJobSearchChange()"
-                         placeholder="Search job number, material..."
+                         placeholder="Search route card, part, PO..."
                          class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 outline-none focus:bg-white focus:border-emerald-500 transition-all" />
                 </div>
               </div>
@@ -472,22 +434,22 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
               @if (loadingJobs()) {
                 <div class="py-16 text-center text-slate-400 text-xs">
                   <div class="inline-block animate-spin rounded-full h-5 w-5 border-2 border-slate-300 border-t-emerald-600 mb-2"></div>
-                  <p>Loading jobs...</p>
+                  <p>Loading route cards...</p>
                 </div>
               } @else if (!jobs().length) {
                 <div class="py-16 text-center text-slate-400 text-xs">
-                  No job cards found for this customer.
+                  No route cards found for this customer.
                 </div>
               } @else {
                 <div class="overflow-x-auto border border-slate-100 rounded-xl">
                   <table class="w-full text-left text-xs border-collapse min-w-[680px]">
                     <thead>
                       <tr class="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200/80">
-                        <th class="py-3 px-4">Job Number</th>
-                        <th class="py-3 px-4">Date</th>
-                        <th class="py-3 px-4">Material & Thickness</th>
+                        <th class="py-3 px-4">Route Card No</th>
+                        <th class="py-3 px-4">Created</th>
+                        <th class="py-3 px-4">Part / Material</th>
                         <th class="py-3 px-4 text-center">Qty</th>
-                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4 text-center">Stage / Status</th>
                         <th class="py-3 px-4">Dispatch Date</th>
                       </tr>
                     </thead>
@@ -495,16 +457,16 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                       @for (job of jobs(); track job.id) {
                         <tr class="hover:bg-slate-50/80 cursor-pointer transition-colors"
                             (click)="openJobCard(job.id)">
-                          <td class="py-3 px-4 font-semibold text-emerald-700 hover:text-emerald-800">{{ job.job_number }}</td>
-                          <td class="py-3 px-4 text-slate-600">{{ formatDate(job.job_date || job.created_at) }}</td>
-                          <td class="py-3 px-4 text-slate-700 font-medium">{{ job.material_name }} / {{ job.thickness_mm }}mm</td>
-                          <td class="py-3 px-4 text-slate-800 text-center font-semibold">{{ job.job_qty ?? '—' }}</td>
+                          <td class="py-3 px-4 font-semibold text-emerald-700 hover:text-emerald-800">{{ job.route_card_no || job.job_number }}</td>
+                          <td class="py-3 px-4 text-slate-600">{{ formatDate(job.created_at) }}</td>
+                          <td class="py-3 px-4 text-slate-700 font-medium">{{ job.part_name || '—' }} @if (job.material_grade) { <span class="text-slate-400">({{ job.material_grade }})</span> }</td>
+                          <td class="py-3 px-4 text-slate-800 text-center font-semibold">{{ job.quantity ?? '—' }}</td>
                           <td class="py-3 px-4 text-center">
                             <span class="px-2.5 py-0.5 text-[10px] font-semibold uppercase rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                              {{ job.status }}
+                              {{ job.current_stage || job.status }}
                             </span>
                           </td>
-                          <td class="py-3 px-4 text-slate-500">{{ formatDate(job.date_of_dispatch) }}</td>
+                          <td class="py-3 px-4 text-slate-500">{{ formatDate(job.dispatch_date) }}</td>
                         </tr>
                       }
                     </tbody>
@@ -682,23 +644,12 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   invoiceLimit = signal(10);
   invoiceTotalPages = signal(1);
   jobSearchQuery = '';
-  readonly rateFields = [
-    { key: 'cutting_rate' as const, label: 'Cutting Rate (₹ per mm × thickness)', placeholder: 'e.g. 0.015' },
-  ];
-  editRates: Record<'cutting_rate', string> = {
-    cutting_rate: '',
-  };
-  savingRate = signal(false);
   activeTab = signal<CustomerTab>('info');
 
   showLedgerModal = signal(false);
   selectedInvoiceId = signal<number | null>(null);
   sendingReminder = signal(false);
   unblocking = signal(false);
-
-  canManageCustomerRate(): boolean {
-    return this.auth.hasPermission('customers.rate.manage');
-  }
 
   canSendPaymentReminder(): boolean {
     return this.auth.hasPermission('email.settings.manage')
@@ -798,7 +749,6 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
     this.api.get<CustomerDetail>(`customers/${this.customerId}`).subscribe({
       next: (customer) => {
         this.customer.set(customer);
-        this.setEditRatesFromCustomer(customer);
         this.loadingCustomer.set(false);
       },
       error: () => {
@@ -847,7 +797,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
       )
       .subscribe({
         next: (res) => {
-          this.jobs.set(res.jobCards ?? []);
+          this.jobs.set(res.routeCards ?? res.jobCards ?? []);
           this.jobsTotal.set(res.total ?? 0);
           this.jobsPage.set(res.page ?? 1);
           this.jobsTotalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 10))));
@@ -855,7 +805,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
         },
         error: () => {
           this.loadingJobs.set(false);
-          this.notification.error('Failed to load customer jobs.');
+          this.notification.error('Failed to load customer route cards.');
         },
       });
 
@@ -916,45 +866,8 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  setEditRatesFromCustomer(customer: CustomerDetail): void {
-    this.editRates = {
-      cutting_rate: customer.cutting_rate ?? '',
-    };
-  }
-
-  private parseRatePayload(value: string): string | null {
-    const trimmed = value.trim();
-    return trimmed ? trimmed : null;
-  }
-
-  saveCustomerRates(): void {
-    const customer = this.customer();
-    if (!customer?.id || !this.canManageCustomerRate()) return;
-
-    this.savingRate.set(true);
-    this.api.put<CustomerDetail>(`customers/${customer.id}`, {
-      cutting_rate: this.parseRatePayload(this.editRates.cutting_rate),
-    }).subscribe({
-      next: (updated) => {
-        this.customer.set(updated);
-        this.setEditRatesFromCustomer(updated);
-        this.savingRate.set(false);
-        this.notification.success('Customer rates saved.');
-      },
-      error: (err) => {
-        this.savingRate.set(false);
-        this.notification.error(err?.error?.error || 'Failed to save customer rates.');
-      },
-    });
-  }
-
   openJobCard(jobId: number): void {
-    const returnTo = `/customers/${this.customerId}`;
-    if (this.auth.hasPermission('jobcards.create')) {
-      this.router.navigate(['/job-cards', jobId], { queryParams: { returnTo } });
-      return;
-    }
-    this.router.navigate(['/production/job-cards', jobId, 'view'], { queryParams: { returnTo } });
+    this.router.navigate(['/route-cards', jobId]);
   }
 
   onJobSearchChange(): void {

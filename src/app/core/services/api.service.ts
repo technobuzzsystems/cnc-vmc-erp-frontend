@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Observable, catchError, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
+import { PdfViewerService } from './pdf-viewer.service';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -10,6 +11,7 @@ import { environment } from '../../../environments/environment';
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly pdfViewer = inject(PdfViewerService);
   private readonly baseUrl = environment.apiBaseUrl;
 
   private getHeaders(): HttpHeaders {
@@ -70,22 +72,47 @@ export class ApiService {
       .pipe(catchError((error) => this.handleAuthError<T>(error)));
   }
 
-  /** Fetch an authenticated server-side PDF from /api/pdf/* and open in a new tab */
-  openPdf(path: string): void {
+  /** Fetch an authenticated server-side PDF from /api/pdf/* and preview INSIDE the same window */
+  openPdf(path: string, customTitle?: string): void {
+    const inferredTitle =
+      customTitle ||
+      (path.includes('route-card')
+        ? 'Job Card PDF'
+        : path.includes('job-work-challan')
+        ? 'Job-Work Challan / Slip PDF'
+        : path.includes('qc-certificate')
+        ? 'Final Inspection Certificate PDF'
+        : path.includes('dispatch-pack')
+        ? 'Delivery Challan / Packing List PDF'
+        : path.includes('invoice')
+        ? 'GST Tax Invoice PDF'
+        : path.includes('quotation')
+        ? 'Quotation PDF'
+        : 'Document Preview');
+
+    this.pdfViewer.startLoading(inferredTitle);
+
     this.http
       .get(`${this.baseUrl}/${path}`, {
         headers: this.getHeaders(),
+        observe: 'response',
         responseType: 'blob',
       })
       .subscribe({
-        next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          window.open(url, '_blank');
-          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        next: (resp) => {
+          const blob = resp.body;
+          if (!blob) {
+            this.pdfViewer.setError('Empty PDF response received from server.');
+            return;
+          }
+          const cd = resp.headers.get('content-disposition') || '';
+          const match = cd.match(/filename="?([^"]+)"?/i);
+          const filename = match?.[1] || `${inferredTitle.replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
+          this.pdfViewer.openBlob(blob, inferredTitle, filename);
         },
         error: (err) => {
           console.error('Failed to open PDF:', err);
-          alert('Failed to generate PDF document.');
+          this.pdfViewer.setError('Failed to generate PDF document. Please check server status and try again.');
         },
       });
   }

@@ -16,7 +16,7 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
       <!-- Top Header & PDF Buttons -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <a routerLink="/route-cards" class="text-xs font-bold text-slate-500 hover:text-emerald-700">← Back to Route Cards</a>
+          <a routerLink="/route-cards" class="text-xs font-bold text-slate-500 hover:text-emerald-700">← Back to Job Cards</a>
           @if (card(); as c) {
             <h1 class="text-2xl font-bold text-slate-900 mt-1">
               {{ c.route_card_no }} — {{ c.part_name }}
@@ -28,7 +28,8 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
         </div>
         @if (card(); as c) {
           <div class="flex flex-wrap gap-2">
-            <button (click)="api.openPdf('pdf/route-card/' + c.id)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer">Route Card PDF</button>
+            <a [routerLink]="['/job-cards', c.id]" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">Job Card Sheet</a>
+            <button (click)="api.openPdf('pdf/route-card/' + c.id)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer">Job Card PDF</button>
             @if (c.heat_treatment_required) {
               <button (click)="api.openPdf('pdf/job-work-challan/' + c.id + '?type=heat_treatment')" class="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer">HT Challan PDF</button>
             }
@@ -436,7 +437,7 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                     }
                     <label class="flex items-center gap-2 text-xs font-bold text-emerald-900 bg-white border border-emerald-200 p-2.5 rounded-xl cursor-pointer">
                       <input type="checkbox" [(ngModel)]="procInForm.complete_stage" />
-                      Mark stage COMPLETED &amp; move Route Card to next stage (uncheck if waiting for remaining pcs before moving ahead)
+                      Mark stage COMPLETED &amp; move Job Card to next stage (uncheck if waiting for remaining pcs before moving ahead)
                     </label>
                     <button
                       (click)="submitProcessIn(c.current_stage)"
@@ -751,7 +752,7 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                       </button>
                     }
                     <button (click)="stageAction('DISPATCH_AND_COMPLETE', dispatchForm)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                      2. Mark Dispatched &amp; Close Route Card
+                      2. Mark Dispatched &amp; Close Job Card
                     </button>
                   </div>
                 </div>

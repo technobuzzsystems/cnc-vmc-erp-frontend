@@ -15,6 +15,7 @@ import {
 } from '../../../core/constants/role.constants';
 import { AdminNotificationService, AdminNotification } from '../../../core/services/admin-notification.service';
 import { presentAlertNotification, relativeTimeLabel } from '../../../core/utils/alert-notification';
+import { PdfViewerModalComponent } from '../pdf-viewer-modal/pdf-viewer-modal';
 
 import {
   LucideLayoutDashboard,
@@ -163,7 +164,7 @@ export class SidebarIconComponent {
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterOutlet, RouterLink, RouterLinkActive, SidebarIconComponent],
+  imports: [CommonModule, FormsModule, RouterOutlet, RouterLink, RouterLinkActive, SidebarIconComponent, PdfViewerModalComponent],
   template: `
     <div class="h-screen overflow-hidden flex bg-[#F8FAFC] text-gray-900 font-sans font-[Inter]">
       <!-- Sidebar -->
@@ -338,7 +339,7 @@ export class SidebarIconComponent {
                   [(ngModel)]="globalSearchQuery"
                   (ngModelChange)="onGlobalSearchChange($event)"
                   (focus)="onSearchFocus()"
-                  placeholder="Search Route Cards, Heat No., Customers, Quotes..."
+                  placeholder="Search Job Cards, Heat No., Customers, Quotes..."
                   class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all placeholder:text-gray-400"
                 />
 
@@ -468,6 +469,7 @@ export class SidebarIconComponent {
           aside.sidebar-collapsed nav { padding-left: 0.5rem; padding-right: 0.5rem; }
         }
       </style>
+      <app-pdf-viewer-modal></app-pdf-viewer-modal>
     </div>
   `,
 })
@@ -618,6 +620,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     const url = this.router.url;
     if (url.startsWith('/profile')) return 'My Profile';
     if (url.startsWith('/notifications')) return 'Notifications';
+    if (url.startsWith('/job-cards')) return 'Job Cards';
     for (const section of this.menuSections()) {
       for (const item of section.items) {
         if (item.path && url.startsWith(item.path)) return item.label;
@@ -657,7 +660,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     if (isDedicatedOperatorRole(user) && opConfig) {
       const opItems: MenuItem[] = [
         { label: opConfig.label, path: opConfig.path, icon: 'wrench', iconClass: '', exact: true },
-        { label: 'Route Cards', path: '/route-cards', icon: 'routecard', iconClass: '', permission: ROUTE_CARD_VIEW_PERMISSIONS },
+        { label: 'Job Cards', path: '/route-cards', icon: 'routecard', iconClass: '', permission: ROUTE_CARD_VIEW_PERMISSIONS },
       ];
       if (['HEAT_TREATMENT', 'RUSTING', 'COATING'].includes(opConfig.stage)) {
         opItems.push({ label: 'Process IN / OUT Stock', path: '/process-inout', icon: 'dispatch', iconClass: '' });
@@ -678,7 +681,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     ].filter((i) => this.canShowMenuItem(i));
 
     const prodItems: MenuItem[] = [
-      { label: 'Route Cards (11-Stage)', path: '/route-cards', icon: 'routecard', iconClass: '', permission: ROUTE_CARD_VIEW_PERMISSIONS },
+      { label: 'Job Cards (11-Stage)', path: '/route-cards', icon: 'routecard', iconClass: '', permission: ROUTE_CARD_VIEW_PERMISSIONS },
       ...(this.isAdminUser()
         ? [{ label: 'Final QC & Marking', path: '/final-inspection-marking', icon: 'roles', iconClass: '' }]
         : []),

@@ -105,7 +105,7 @@ import { NotificationService } from '../../core/services/notification.service';
                     </p>
                   </div>
                   <a [routerLink]="['/route-cards', c.id]" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
-                    Inspect Full Route Card →
+                    Inspect Full Job Card →
                   </a>
                 </div>
 
@@ -176,7 +176,7 @@ import { NotificationService } from '../../core/services/notification.service';
               </div>
             } @empty {
               <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-400">
-                <p class="font-bold text-slate-600">No Route Cards waiting for Final Inspection</p>
+                <p class="font-bold text-slate-600">No Job Cards waiting for Final Inspection</p>
                 <p class="text-xs mt-1">Once operators complete Coating (or VMC when Coating is skipped), jobs arrive here for Admin Final QC.</p>
               </div>
             }
@@ -259,7 +259,7 @@ import { NotificationService } from '../../core/services/notification.service';
               </div>
             } @empty {
               <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-400">
-                <p class="font-bold text-slate-600">No Route Cards waiting for Part Marking</p>
+                <p class="font-bold text-slate-600">No Job Cards waiting for Part Marking</p>
                 <p class="text-xs mt-1">Pass a job in Tab 1 (Final Inspection) and it will appear here immediately.</p>
               </div>
             }
@@ -274,14 +274,14 @@ import { NotificationService } from '../../core/services/notification.service';
             <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-extrabold text-slate-900">Ready for Dispatch — Assign Dispatch Operator</h2>
-                <p class="text-xs text-slate-500">Assigned Dispatch Operators see only their assigned Route Cards when they log in.</p>
+                <p class="text-xs text-slate-500">Assigned Dispatch Operators see only their assigned Job Cards when they log in.</p>
               </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
                   <tr>
-                    <th class="px-4 py-3">Route Card / Part</th>
+                    <th class="px-4 py-3">Job Card / Part</th>
                     <th class="px-4 py-3">Customer / Qty</th>
                     <th class="px-4 py-3">Invoice</th>
                     <th class="px-4 py-3">Assigned Dispatch Operator</th>

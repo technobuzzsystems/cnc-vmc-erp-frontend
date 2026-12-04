@@ -28,7 +28,7 @@ import { ApiService } from '../../core/services/api.service';
             + New Quotation
           </a>
           <a routerLink="/route-cards" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 shadow-sm">
-            Open Route Cards
+            Open Job Cards
           </a>
         </div>
       </div>
@@ -39,7 +39,7 @@ import { ApiService } from '../../core/services/api.service';
         <!-- Primary KPIs -->
         <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <p class="text-xs font-bold uppercase text-slate-400">Active Route Cards</p>
+            <p class="text-xs font-bold uppercase text-slate-400">Active Job Cards</p>
             <p class="text-2xl font-black text-slate-900 mt-1">{{ d.kpis.active_jobs }}</p>
             <p class="text-xs text-slate-500 mt-0.5">Total: {{ d.kpis.total_route_cards }}</p>
           </div>
@@ -51,7 +51,7 @@ import { ApiService } from '../../core/services/api.service';
           <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
             <p class="text-xs font-bold uppercase text-rose-600">Scrap / Rejected</p>
             <p class="text-2xl font-black text-rose-700 mt-1">{{ d.kpis.scrap_events_count }}</p>
-            <p class="text-xs text-slate-500 mt-0.5">Scrapped RCs: {{ d.kpis.scrapped_jobs }}</p>
+            <p class="text-xs text-slate-500 mt-0.5">Scrapped JCs: {{ d.kpis.scrapped_jobs }}</p>
           </div>
           <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
             <p class="text-xs font-bold uppercase text-emerald-600">Completed</p>
@@ -76,7 +76,7 @@ import { ApiService } from '../../core/services/api.service';
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-base font-bold text-slate-900">Live 11-Stage Manufacturing Pipeline</h2>
-            <span class="text-xs font-semibold text-slate-400">Click any stage to filter Route Cards</span>
+            <span class="text-xs font-semibold text-slate-400">Click any stage to filter Job Cards</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
             @for (stage of d.stage_pipeline; track stage.key) {
@@ -226,17 +226,17 @@ import { ApiService } from '../../core/services/api.service';
           </div>
         </div>
 
-        <!-- Recent Route Cards -->
+        <!-- Recent Job Cards -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-base font-bold text-slate-900">Recent Route Cards</h2>
+            <h2 class="text-base font-bold text-slate-900">Recent Job Cards</h2>
             <a routerLink="/route-cards" class="text-xs font-bold text-emerald-700 hover:underline">View All →</a>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
                 <tr>
-                  <th class="px-5 py-3">Route Card No</th>
+                  <th class="px-5 py-3">Job Card No</th>
                   <th class="px-5 py-3">Customer</th>
                   <th class="px-5 py-3">Part</th>
                   <th class="px-5 py-3">Stage</th>
@@ -248,7 +248,9 @@ import { ApiService } from '../../core/services/api.service';
               <tbody class="divide-y divide-slate-100">
                 @for (rc of d.recent_route_cards; track rc.id) {
                   <tr class="hover:bg-slate-50/70">
-                    <td class="px-5 py-3 font-bold text-slate-900">{{ rc.route_card_no }}</td>
+                    <td class="px-5 py-3 font-bold text-slate-900">
+                      <a [routerLink]="['/job-cards', rc.id]" class="text-emerald-700 hover:underline">{{ rc.route_card_no }}</a>
+                    </td>
                     <td class="px-5 py-3 text-slate-700">{{ rc.customer_name || '—' }}</td>
                     <td class="px-5 py-3 text-slate-700">
                       {{ rc.part_name }}

@@ -98,11 +98,17 @@ export const routes: Routes = [
         canActivate: [permissionGuard(['inquiries.view', 'quotation.view'])],
         loadComponent: () => import('./pages/inquiries/inquiries').then((m) => m.InquiriesComponent),
       },
-      // Stages 2-11: CNC & VMC Stage-Gate Route Cards
+      // Stages 2-11: CNC & VMC Stage-Gate Job Cards
       {
         path: 'route-cards',
         canActivate: [permissionGuard(ROUTE_CARD_VIEW_PERMISSIONS)],
         loadComponent: () => import('./pages/route-cards/route-cards').then((m) => m.RouteCardsComponent),
+      },
+      {
+        path: 'job-cards/:id',
+        canActivate: [permissionGuard(ROUTE_CARD_VIEW_PERMISSIONS)],
+        loadComponent: () =>
+          import('./pages/route-cards/job-card-sheet').then((m) => m.JobCardSheetComponent),
       },
       {
         path: 'route-cards/:id',

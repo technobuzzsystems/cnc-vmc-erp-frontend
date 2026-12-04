@@ -60,7 +60,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
   },
   DISPATCH_BILLING: {
     title: 'My Assigned Dispatch Queue',
-    subtitle: 'View Route Cards assigned to you by Admin, print Dispatch Pack / GST Invoice & complete dispatch',
+    subtitle: 'View Job Cards assigned to you by Admin, print Dispatch Pack / GST Invoice & complete dispatch',
     badge: 'Stage 10 • Assigned Dispatches',
     accentBg: 'bg-emerald-600',
     accentBorder: 'border-emerald-200',
@@ -170,7 +170,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                     @if (stage() === 'DISPATCH_BILLING') {
                       Jobs assigned to you by Admin for Dispatch will appear here automatically.
                     } @else {
-                      When a Route Card reaches this stage, it will appear here ready for action.
+                      When a Job Card reaches this stage, it will appear here ready for action.
                     }
                   </p>
                 </div>
@@ -179,11 +179,11 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
           }
         </div>
 
-        <!-- Right Column: Selected Route Card Workbench -->
+        <!-- Right Column: Selected Job Card Workbench -->
         <div class="lg:col-span-8">
           @if (!selectedCard()) {
             <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400">
-              <p class="text-base font-bold text-slate-600">Select a Route Card from the left queue</p>
+              <p class="text-base font-bold text-slate-600">Select a Job Card from the left queue</p>
               <p class="text-xs mt-1">All stage actions, QC inspection &amp; next-stage handover controls will open here.</p>
             </div>
           } @else if (selectedCard(); as c) {
@@ -211,7 +211,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                       (click)="api.openPdf('pdf/route-card/' + c.id)"
                       class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
                     >
-                      Route Card PDF
+                      Job Card PDF
                     </button>
                     <a
                       [routerLink]="['/route-cards', c.id]"

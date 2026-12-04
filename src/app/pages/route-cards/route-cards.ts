@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,11 +14,11 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
     <div class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-slate-900">11-Stage Route Cards</h1>
+          <h1 class="text-2xl font-bold text-slate-900">11-Stage Job Cards</h1>
           <p class="text-sm text-slate-500 mt-1">Track jobs through Customer PO, RM QC, Optional Heat Treat (In/Out), Optional Rusting (In/Out), CNC, VMC, Optional Coating (In/Out), Final QC, Marking &amp; Dispatch</p>
         </div>
-        <button (click)="showCreate.set(true)" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
-          + New Route Card
+        <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
+          + New Job Card
         </button>
       </div>
 
@@ -44,7 +44,7 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
 
       <!-- Search Bar -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3">
-        <input [(ngModel)]="search" (ngModelChange)="load()" placeholder="Search Route Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-[240px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
+        <input [(ngModel)]="search" (ngModelChange)="load()" placeholder="Search Job Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-[240px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
         <select [(ngModel)]="statusFilter" (ngModelChange)="load()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm">
           <option value="">All Statuses</option>
           <option value="ACTIVE">ACTIVE</option>
@@ -56,13 +56,13 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
         </select>
       </div>
 
-      <!-- Route Cards Table -->
+      <!-- Job Cards Table -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
               <tr>
-                <th class="px-4 py-3">Route Card</th>
+                <th class="px-4 py-3">Job Card</th>
                 <th class="px-4 py-3">Customer / PO</th>
                 <th class="px-4 py-3">Part / Material</th>
                 <th class="px-4 py-3">Optional Stages</th>
@@ -76,14 +76,14 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
               @for (rc of routeCards(); track rc.id) {
                 <tr class="hover:bg-slate-50/70">
                   <td class="px-4 py-3 font-bold text-slate-900">
-                    <a [routerLink]="['/route-cards', rc.id]" class="hover:text-emerald-700">{{ rc.route_card_no }}</a>
+                    <a [routerLink]="['/job-cards', rc.id]" class="text-emerald-700 hover:underline">{{ rc.route_card_no }}</a>
                   </td>
                   <td class="px-4 py-3">
                     <div class="font-semibold text-slate-800">{{ rc.customer?.company_name || rc.customer_name || '—' }}</div>
                     <div class="text-xs text-slate-500">PO: {{ rc.customer_po_no || 'Pending' }}</div>
                   </td>
                   <td class="px-4 py-3">
-                    <div class="font-semibold text-slate-800">{{ rc.part_name }}</div>
+                    <a [routerLink]="['/job-cards', rc.id]" class="font-semibold text-slate-800 hover:text-emerald-700 hover:underline block">{{ rc.part_name }}</a>
                     <div class="text-xs text-slate-500">{{ rc.material_grade || '—' }} • Heat: {{ rc.rm_heat_number || '—' }}</div>
                   </td>
                   <td class="px-4 py-3">
@@ -122,39 +122,127 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">No route cards match your filter.</td></tr>
+                <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">No job cards match your filter.</td></tr>
               }
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Create Route Card Modal -->
+      <!-- Create Job Card Modal -->
       @if (showCreate()) {
         <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
-            <h2 class="text-lg font-bold text-slate-900">Create New Route Card</h2>
-            <div class="grid grid-cols-2 gap-3 text-sm">
-              <div class="col-span-2">
-                <label class="block text-xs font-bold text-slate-600 mb-1">Customer</label>
-                <select [(ngModel)]="form.customer_id" class="w-full px-3 py-2 border rounded-xl">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-extrabold text-slate-900">Create New Job Card</h2>
+              <button (click)="showCreate.set(false)" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-600 mb-1">Customer</label>
+                <select [(ngModel)]="form.customer_id" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm">
                   <option value="">Select Customer</option>
                   @for (c of customers(); track c.id) {
                     <option [value]="c.id">{{ c.company_name }}</option>
                   }
                 </select>
               </div>
-              <input [(ngModel)]="form.part_name" placeholder="Part Name *" class="px-3 py-2 border rounded-xl" />
-              <input [(ngModel)]="form.part_number" placeholder="Part Number" class="px-3 py-2 border rounded-xl" />
-              <input [(ngModel)]="form.customer_po_no" placeholder="Customer PO No." class="px-3 py-2 border rounded-xl" />
-              <input [(ngModel)]="form.material_grade" placeholder="Material Grade (EN24)" class="px-3 py-2 border rounded-xl" />
-              <input type="number" [(ngModel)]="form.quantity" placeholder="Quantity" class="px-3 py-2 border rounded-xl" />
-              <input type="date" [(ngModel)]="form.due_date" class="px-3 py-2 border rounded-xl" />
-              <select [(ngModel)]="form.priority" class="col-span-2 px-3 py-2 border rounded-xl">
-                <option value="Normal">Priority: Normal</option>
-                <option value="High">Priority: High</option>
-                <option value="Urgent">Priority: Urgent</option>
-              </select>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Part Name *</label>
+                <input [(ngModel)]="form.part_name" placeholder="e.g. Precision Gear Shaft" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Part Number</label>
+                <input [(ngModel)]="form.part_number" placeholder="e.g. PGS-001" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Customer PO No.</label>
+                <input [(ngModel)]="form.customer_po_no" placeholder="e.g. PO-2026-101" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Job Quantity (Pcs) *</label>
+                <input type="number" min="1" [(ngModel)]="form.quantity" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold" />
+              </div>
+
+              <!-- Raw Material Grade + Live Stock Availability Check -->
+              <div>
+                <label class="block font-bold text-indigo-800 mb-1">Raw Material Grade *</label>
+                <input
+                  list="jc-material-grades"
+                  [(ngModel)]="form.material_grade"
+                  (ngModelChange)="checkMaterialStock()"
+                  placeholder="Select or type grade (e.g. EN24, SS304)"
+                  class="w-full px-3 py-2 border-2 border-indigo-200 rounded-xl text-sm font-bold"
+                />
+                <datalist id="jc-material-grades">
+                  @for (g of allGradeOptions(); track g) {
+                    <option [value]="g"></option>
+                  }
+                </datalist>
+              </div>
+              <div>
+                <label class="block font-bold text-indigo-800 mb-1">Required R.M. Stock Qty (KG / Nos)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  [(ngModel)]="form.rm_required_qty"
+                  (ngModelChange)="checkMaterialStock()"
+                  placeholder="e.g. 15"
+                  class="w-full px-3 py-2 border-2 border-indigo-200 rounded-xl text-sm font-bold"
+                />
+              </div>
+
+              <!-- Live Stock Status Banner -->
+              @if (form.material_grade?.trim()) {
+                <div class="sm:col-span-2">
+                  @if (checkingStock()) {
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 font-semibold">
+                      Checking Raw Material stock availability...
+                    </div>
+                  } @else if (stockCheck(); as sc) {
+                    @if (sc.available) {
+                      <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center justify-between gap-2">
+                        <div>
+                          <span class="font-extrabold">✓ In Stock: {{ sc.total_available }} {{ sc.unit }} available</span>
+                          <span class="ml-1.5 text-emerald-700">({{ sc.lots?.length || 0 }} heat lot(s) matching "{{ form.material_grade }}")</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">READY</span>
+                      </div>
+                    } @else {
+                      <div class="p-3 rounded-xl bg-rose-50 border-2 border-rose-300 text-rose-900 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div class="font-extrabold">⚠️ Raw Material "{{ form.material_grade }}" NOT available in stock!</div>
+                          <div class="text-[11px] text-rose-700 mt-0.5">
+                            Available: <strong>{{ sc.total_available }} {{ sc.unit }}</strong> • Required: <strong>{{ form.rm_required_qty || '> 0' }}</strong>. First add stock, then proceed.
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          (click)="openStockPopup()"
+                          class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer"
+                        >
+                          + Add Stock First
+                        </button>
+                      </div>
+                    }
+                  }
+                </div>
+              }
+
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Target Due Date</label>
+                <input type="date" [(ngModel)]="form.due_date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Priority</label>
+                <select [(ngModel)]="form.priority" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm">
+                  <option value="Normal">Priority: Normal</option>
+                  <option value="High">Priority: High</option>
+                  <option value="Urgent">Priority: Urgent</option>
+                </select>
+              </div>
             </div>
 
             <!-- Optional Process Checkboxes + In-House / Vendor -->
@@ -251,9 +339,105 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
             </div>
 
             <div class="flex justify-end gap-2 pt-2">
-              <button (click)="showCreate.set(false)" class="px-4 py-2 rounded-xl border text-sm font-semibold">Cancel</button>
-              <button (click)="create()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Create Route Card</button>
+              <button (click)="showCreate.set(false)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
+              <button (click)="create()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">
+                Create Job Card
+              </button>
             </div>
+          </div>
+        </div>
+      }
+
+      <!-- POPUP MODAL: RAW MATERIAL NOT AVAILABLE IN STOCK (FIRST ADD STOCK, THEN PROCEED) -->
+      @if (showStockPopup()) {
+        <div class="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border-2 border-rose-300">
+            <div class="flex items-start gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl font-black shrink-0">
+                ⚠️
+              </div>
+              <div>
+                <h3 class="text-lg font-extrabold text-rose-900">Raw Material Stock Not Available!</h3>
+                <p class="text-xs text-slate-600 mt-1">
+                  Selected material <strong class="text-slate-900">"{{ form.material_grade }}"</strong> is not available in sufficient quantity in Raw Material Stock
+                  (Available: <strong class="text-rose-700">{{ stockCheck()?.total_available || 0 }} {{ stockCheck()?.unit || 'KG' }}</strong>
+                  @if (form.rm_required_qty > 0) { , Required: <strong>{{ form.rm_required_qty }}</strong> }).
+                </p>
+                <p class="text-xs font-bold text-rose-800 mt-1.5">
+                  Please add Raw Material Stock first, then proceed to create this Job Card.
+                </p>
+              </div>
+            </div>
+
+            @if (!showQuickAddStock()) {
+              <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  (click)="showStockPopup.set(false)"
+                  class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Change Material
+                </button>
+                <button
+                  type="button"
+                  (click)="goToRmStockPage()"
+                  class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  Open Raw Material Stock Page
+                </button>
+                <button
+                  type="button"
+                  (click)="startQuickAddStock()"
+                  class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  + Add Stock Now &amp; Proceed
+                </button>
+              </div>
+            } @else {
+              <!-- Inline Quick Add Raw Material Stock Form -->
+              <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-3 text-xs">
+                <p class="font-extrabold text-emerald-900 uppercase">Quick Add Raw Material Stock Lot</p>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Material Grade *</label>
+                    <input [(ngModel)]="quickStockForm.grade" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-bold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Material Name *</label>
+                    <input [(ngModel)]="quickStockForm.material_name" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Heat Number *</label>
+                    <input [(ngModel)]="quickStockForm.heat_number" placeholder="e.g. HT-2026-101" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-emerald-800 mb-1">Stock Qty to Add *</label>
+                    <input type="number" min="1" step="any" [(ngModel)]="quickStockForm.quantity_available" class="w-full px-2.5 py-1.5 border-2 border-emerald-300 rounded-lg bg-white font-bold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Unit</label>
+                    <select [(ngModel)]="quickStockForm.unit" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                      <option value="KG">KG</option>
+                      <option value="NOS">NOS</option>
+                      <option value="BAR">BAR</option>
+                      <option value="METER">METER</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Unit Cost (₹)</label>
+                    <input type="number" min="0" [(ngModel)]="quickStockForm.unit_cost" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                  <button type="button" (click)="showStockPopup.set(false)" class="px-3 py-1.5 rounded-lg border bg-white text-slate-700 font-bold cursor-pointer">
+                    Cancel
+                  </button>
+                  <button type="button" (click)="saveQuickStock()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">
+                    ✓ Save Stock &amp; Return to Job Card
+                  </button>
+                </div>
+              </div>
+            }
           </div>
         </div>
       }
@@ -270,10 +454,30 @@ export class RouteCardsComponent implements OnInit {
   routeCards = signal<any[]>([]);
   customers = signal<any[]>([]);
   vendors = signal<any[]>([]);
+  materials = signal<any[]>([]);
+  rmStocks = signal<any[]>([]);
+
   selectedStage = '';
   statusFilter = '';
   search = '';
   showCreate = signal(false);
+
+  checkingStock = signal(false);
+  stockCheck = signal<any>(null);
+  showStockPopup = signal(false);
+  showQuickAddStock = signal(false);
+
+  allGradeOptions = computed(() => {
+    const set = new Set<string>();
+    for (const s of this.rmStocks()) {
+      if (s.grade) set.add(s.grade);
+    }
+    for (const m of this.materials()) {
+      if (m.material_code) set.add(m.material_code);
+      if (m.material_name) set.add(m.material_name);
+    }
+    return Array.from(set);
+  });
 
   form: any = {
     customer_id: '',
@@ -281,6 +485,7 @@ export class RouteCardsComponent implements OnInit {
     part_number: '',
     customer_po_no: '',
     material_grade: 'EN24',
+    rm_required_qty: 10,
     quantity: 10,
     due_date: '',
     priority: 'Normal',
@@ -301,6 +506,17 @@ export class RouteCardsComponent implements OnInit {
     release_immediately: true,
   };
 
+  quickStockForm: any = {
+    grade: '',
+    material_name: '',
+    shape: 'Round Bar',
+    heat_number: '',
+    quantity_available: 100,
+    unit: 'KG',
+    unit_cost: 150,
+    min_stock_level: 20,
+  };
+
   ngOnInit(): void {
     this.route.queryParams.subscribe((p) => {
       this.selectedStage = p['stage'] || '';
@@ -308,9 +524,101 @@ export class RouteCardsComponent implements OnInit {
     });
     this.api.get<any>('customers', { limit: 200 }).subscribe({
       next: (res) => this.customers.set(res.customers || []),
+      error: () => {},
     });
     this.api.get<any>('vendors', { limit: 200 }).subscribe({
       next: (res) => this.vendors.set(res.vendors || res.data || []),
+      error: () => {},
+    });
+    this.api.get<any>('materials', { limit: 200 }).subscribe({
+      next: (res) => this.materials.set(res.materials || res.data || []),
+      error: () => {},
+    });
+    this.loadRmStocks();
+  }
+
+  loadRmStocks(): void {
+    this.api.get<any>('rm-inventory').subscribe({
+      next: (res) => this.rmStocks.set(res.data || []),
+      error: () => {},
+    });
+  }
+
+  openCreateModal(): void {
+    this.showCreate.set(true);
+    this.showStockPopup.set(false);
+    this.showQuickAddStock.set(false);
+    this.loadRmStocks();
+    this.checkMaterialStock();
+  }
+
+  checkMaterialStock(): void {
+    const grade = String(this.form.material_grade || '').trim();
+    if (!grade) {
+      this.stockCheck.set(null);
+      return;
+    }
+    this.checkingStock.set(true);
+    const reqQty = Number(this.form.rm_required_qty || 0);
+    this.api
+      .get<any>('rm-inventory/check-availability', {
+        grade,
+        required_qty: reqQty > 0 ? reqQty : 0.001,
+      })
+      .subscribe({
+        next: (res) => {
+          this.stockCheck.set(res.data || null);
+          this.checkingStock.set(false);
+        },
+        error: () => {
+          this.checkingStock.set(false);
+        },
+      });
+  }
+
+  openStockPopup(): void {
+    this.showQuickAddStock.set(false);
+    this.showStockPopup.set(true);
+  }
+
+  startQuickAddStock(): void {
+    const grade = String(this.form.material_grade || '').trim();
+    const minNeeded = Math.max(Number(this.form.rm_required_qty || 0), 50);
+    this.quickStockForm = {
+      grade,
+      material_name: grade,
+      shape: 'Round Bar',
+      heat_number: `HT-${grade.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8)}-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 900) + 100)}`,
+      quantity_available: minNeeded,
+      unit: 'KG',
+      unit_cost: 150,
+      min_stock_level: 20,
+    };
+    this.showQuickAddStock.set(true);
+  }
+
+  saveQuickStock(): void {
+    if (!this.quickStockForm.grade?.trim() || !this.quickStockForm.heat_number?.trim()) {
+      this.notify.error('Grade and Heat Number are required');
+      return;
+    }
+    this.api.post<any>('rm-inventory', this.quickStockForm).subscribe({
+      next: () => {
+        this.notify.success(`Added ${this.quickStockForm.quantity_available} ${this.quickStockForm.unit} of ${this.quickStockForm.grade} to Raw Material Stock!`);
+        this.showQuickAddStock.set(false);
+        this.showStockPopup.set(false);
+        this.loadRmStocks();
+        this.checkMaterialStock();
+      },
+      error: (err) => this.notify.error(err.error?.error || 'Failed to add raw material stock'),
+    });
+  }
+
+  goToRmStockPage(): void {
+    this.showStockPopup.set(false);
+    this.showCreate.set(false);
+    this.router.navigate(['/rm-inventory'], {
+      queryParams: { add: '1', grade: this.form.material_grade || '' },
     });
   }
 
@@ -334,18 +642,49 @@ export class RouteCardsComponent implements OnInit {
       this.notify.error('Part name is required');
       return;
     }
-    const payload = { ...this.form };
-    if (!payload.customer_id) delete payload.customer_id;
-    if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
-    if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
-    if (!payload.coating_vendor_id) delete payload.coating_vendor_id;
-    this.api.post<any>('route-cards', payload).subscribe({
-      next: (res) => {
-        this.notify.success('Route Card created');
-        this.showCreate.set(false);
-        this.router.navigate(['/route-cards', res.data.id]);
-      },
-      error: (err) => this.notify.error(err.error?.error || 'Failed to create Route Card'),
-    });
+    const grade = String(this.form.material_grade || '').trim();
+    if (!grade) {
+      this.notify.error('Please select a Raw Material Grade');
+      return;
+    }
+
+    // Always verify live Raw Material Stock before proceeding to create Job Card!
+    const reqQty = Number(this.form.rm_required_qty || 0);
+    this.api
+      .get<any>('rm-inventory/check-availability', {
+        grade,
+        required_qty: reqQty > 0 ? reqQty : 0.001,
+      })
+      .subscribe({
+        next: (checkRes) => {
+          const sc = checkRes.data;
+          this.stockCheck.set(sc);
+          if (!sc || !sc.available) {
+            this.showQuickAddStock.set(false);
+            this.showStockPopup.set(true);
+            return;
+          }
+
+          const payload = { ...this.form };
+          if (!payload.customer_id) delete payload.customer_id;
+          if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
+          if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
+          if (!payload.coating_vendor_id) delete payload.coating_vendor_id;
+          this.api.post<any>('route-cards', payload).subscribe({
+            next: (res) => {
+              this.notify.success(`Job Card ${res.data.route_card_no} created`);
+              this.showCreate.set(false);
+              this.router.navigate(['/route-cards', res.data.id]);
+            },
+            error: (err) => {
+              if (String(err.error?.error || '').toLowerCase().includes('stock')) {
+                this.showStockPopup.set(true);
+              }
+              this.notify.error(err.error?.error || 'Failed to create Job Card');
+            },
+          });
+        },
+        error: () => this.notify.error('Could not verify Raw Material stock availability'),
+      });
   }
 }

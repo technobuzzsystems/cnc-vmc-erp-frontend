@@ -196,19 +196,19 @@ import { environment } from '../../../environments/environment';
                     <tbody class="divide-y divide-slate-200">
                       <tr>
                         <td class="px-3.5 py-2.5 text-slate-500 border-r border-slate-200 w-[40%]">CNC Machine</td>
-                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ getMachineName(c, 'CNC_QC') }}</td>
+                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ c.cnc_required === false ? 'Skipped' : getMachineName(c, 'CNC_QC') }}</td>
                       </tr>
                       <tr>
                         <td class="px-3.5 py-2.5 text-slate-500 border-r border-slate-200">CNC Operator / QC</td>
-                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ getOperatorName(c, 'CNC_QC') }} • QC: {{ c.cnc_qc_status || 'PENDING' }}</td>
+                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ c.cnc_required === false ? 'Skipped' : (getOperatorName(c, 'CNC_QC') + ' • QC: ' + (c.cnc_qc_status || 'PENDING')) }}</td>
                       </tr>
                       <tr>
                         <td class="px-3.5 py-2.5 text-slate-500 border-r border-slate-200">VMC Machine</td>
-                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ getMachineName(c, 'VMC_QC') }}</td>
+                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ c.vmc_required === false ? 'Skipped' : getMachineName(c, 'VMC_QC') }}</td>
                       </tr>
                       <tr>
                         <td class="px-3.5 py-2.5 text-slate-500 border-r border-slate-200">VMC Operator / QC</td>
-                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ getOperatorName(c, 'VMC_QC') }} • QC: {{ c.vmc_qc_status || 'PENDING' }}</td>
+                        <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ c.vmc_required === false ? 'Skipped' : (getOperatorName(c, 'VMC_QC') + ' • QC: ' + (c.vmc_qc_status || 'PENDING')) }}</td>
                       </tr>
                       <tr>
                         <td class="px-3.5 py-2.5 text-slate-500 border-r border-slate-200">Final QC / Cert</td>
@@ -266,16 +266,20 @@ import { environment } from '../../../environments/environment';
                       </td>
                     </tr>
                     <tr>
-                      <td class="px-3.5 py-2.5 font-bold text-slate-900 border-r border-slate-200">CNC Machining + QC</td>
-                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.quantity || 0 }}</td>
-                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.cnc_output_qty || 0 }}</td>
-                      <td class="px-3.5 py-2.5 text-slate-600">{{ c.cnc_status || 'PENDING' }} • {{ c.cnc_run_time_mins || 0 }}m • QC: {{ c.cnc_qc_status || 'PENDING' }}</td>
+                      <td class="px-3.5 py-2.5 font-bold text-slate-900 border-r border-slate-200">
+                        CNC Machining + QC <span class="text-slate-400 font-semibold ml-1">[{{ c.cnc_required === false ? 'N' : 'Y' }}]</span>
+                      </td>
+                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.cnc_required === false ? 0 : (c.quantity || 0) }}</td>
+                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.cnc_required === false ? '—' : (c.cnc_output_qty || 0) }}</td>
+                      <td class="px-3.5 py-2.5 text-slate-600">{{ c.cnc_required === false ? 'Skipped' : ((c.cnc_status || 'PENDING') + ' • ' + (c.cnc_run_time_mins || 0) + 'm • QC: ' + (c.cnc_qc_status || 'PENDING')) }}</td>
                     </tr>
                     <tr>
-                      <td class="px-3.5 py-2.5 font-bold text-slate-900 border-r border-slate-200">VMC Machining + QC</td>
-                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.cnc_output_qty || c.good_qty || 0 }}</td>
-                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.vmc_output_qty || 0 }}</td>
-                      <td class="px-3.5 py-2.5 text-slate-600">{{ c.vmc_status || 'PENDING' }} • {{ c.vmc_run_time_mins || 0 }}m • QC: {{ c.vmc_qc_status || 'PENDING' }}</td>
+                      <td class="px-3.5 py-2.5 font-bold text-slate-900 border-r border-slate-200">
+                        VMC Machining + QC <span class="text-slate-400 font-semibold ml-1">[{{ c.vmc_required === false ? 'N' : 'Y' }}]</span>
+                      </td>
+                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.vmc_required === false ? 0 : (c.cnc_output_qty || c.good_qty || 0) }}</td>
+                      <td class="px-3.5 py-2.5 text-center font-extrabold text-slate-900 border-r border-slate-200">{{ c.vmc_required === false ? '—' : (c.vmc_output_qty || 0) }}</td>
+                      <td class="px-3.5 py-2.5 text-slate-600">{{ c.vmc_required === false ? 'Skipped' : ((c.vmc_status || 'PENDING') + ' • ' + (c.vmc_run_time_mins || 0) + 'm • QC: ' + (c.vmc_qc_status || 'PENDING')) }}</td>
                     </tr>
                     <tr>
                       <td class="px-3.5 py-2.5 font-bold text-slate-900 border-r border-slate-200">

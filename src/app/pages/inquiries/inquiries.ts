@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
 
 @Component({
   selector: 'app-inquiries',
@@ -232,6 +233,19 @@ import { NotificationService } from '../../core/services/notification.service';
                 }
               </div>
 
+              <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="convertForm.cnc_required" />
+                  CNC Required?
+                </label>
+              </div>
+              <div class="p-3 rounded-xl border border-violet-200 bg-violet-50/40">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="convertForm.vmc_required" />
+                  VMC Required?
+                </label>
+              </div>
+
               <!-- 3. Coating -->
               <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
                 <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
@@ -264,6 +278,20 @@ import { NotificationService } from '../../core/services/notification.service';
                   </div>
                 }
               </div>
+            </div>
+
+            <div class="space-y-2 border-t pt-3">
+              <p class="text-xs font-bold uppercase text-slate-500">Process order</p>
+              <p class="text-[11px] text-slate-500">Quote, raw material, final inspection, marking, and dispatch stay fixed. These steps run after raw material, in the order below.</p>
+              @for (key of convertForm.process_sequence; track key; let i = $index) {
+                <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                  <span class="font-semibold text-slate-700">{{ i + 1 }}. {{ processLabel(key) }}</span>
+                  <span class="flex gap-1">
+                    <button type="button" (click)="moveProcess(i, -1)" [disabled]="i === 0" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Up</button>
+                    <button type="button" (click)="moveProcess(i, 1)" [disabled]="i === convertForm.process_sequence.length - 1" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Down</button>
+                  </span>
+                </div>
+              }
             </div>
 
             <div class="flex justify-end gap-2 pt-2">
@@ -306,12 +334,28 @@ export class InquiriesComponent implements OnInit {
     rusting_mode: 'IN_HOUSE',
     rusting_vendor_id: '',
     rusting_department: '',
+    cnc_required: true,
+    vmc_required: true,
     coating_required: true,
     coating_type: 'Black Oxide',
     coating_mode: 'VENDOR',
     coating_vendor_id: '',
     coating_department: '',
+    process_sequence: [...PROCESS_STAGE_KEYS],
   };
+
+  processLabel(key: string): string {
+    return ROUTE_CARD_STAGES.find((stage) => stage.key === key)?.shortLabel || key;
+  }
+
+  moveProcess(index: number, delta: number): void {
+    const next = index + delta;
+    const list = [...this.convertForm.process_sequence];
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
+    this.convertForm.process_sequence = list;
+  }
 
   ngOnInit(): void {
     this.loadInquiries();
@@ -396,11 +440,14 @@ export class InquiriesComponent implements OnInit {
       rusting_mode: 'IN_HOUSE',
       rusting_vendor_id: '',
       rusting_department: '',
+      cnc_required: Number(est.cnc_hours || 0) > 0 || Number(est.cnc_cost || 0) > 0 || !(Number(est.vmc_hours || 0) > 0 || Number(est.vmc_cost || 0) > 0),
+      vmc_required: Number(est.vmc_hours || 0) > 0 || Number(est.vmc_cost || 0) > 0 || !(Number(est.cnc_hours || 0) > 0 || Number(est.cnc_cost || 0) > 0),
       coating_required: Number(est.coating_cost || 0) > 0,
       coating_type: 'Black Oxide',
       coating_mode: 'VENDOR',
       coating_vendor_id: '',
       coating_department: '',
+      process_sequence: [...PROCESS_STAGE_KEYS],
     };
     this.convertTarget.set(inq);
   }
@@ -408,6 +455,10 @@ export class InquiriesComponent implements OnInit {
   confirmConvert(): void {
     const target = this.convertTarget();
     if (!target) return;
+    if (!this.convertForm.cnc_required && !this.convertForm.vmc_required) {
+      this.notify.error('At least one of CNC or VMC is required');
+      return;
+    }
     const payload = { ...this.convertForm };
     if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
     if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;

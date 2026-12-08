@@ -1,11 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
+import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } from '../../core/constants/role.constants';
 
 @Component({
   selector: 'app-route-card-detail',
@@ -52,7 +52,7 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
         <!-- 11-Stage Visual Progress Bar -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
           <div class="flex items-center gap-2 min-w-[960px]">
-            @for (st of stages; track st.key) {
+            @for (st of cardStages(c); track st.key) {
               <div
                 class="flex-1 p-2.5 rounded-xl border text-center transition-all"
                 [ngClass]="getStagePillClass(c, st)"
@@ -198,7 +198,7 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                     </div>
                     <div class="flex flex-wrap gap-2">
                       <button (click)="submitQc('RM_QC', 'PASS')" [disabled]="!c.rm_heat_number" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">
-                        2. RM QC PASS → {{ c.heat_treatment_required ? 'Heat Treatment' : (c.rusting_required ? 'Rusting' : 'CNC + QC') }}
+                        2. RM QC PASS → {{ rmPassTarget(c) }}
                       </button>
                       <button (click)="submitQc('RM_QC', 'FAIL')" [disabled]="!c.rm_heat_number" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">
                         RM QC FAIL → Hold / Return to Vendor
@@ -535,8 +535,11 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                         <input [(ngModel)]="opForm.program_no" placeholder="e.g. O1024" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
                       </div>
                       <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Run Time (Minutes)</label>
-                        <input type="number" [(ngModel)]="opForm.run_time_mins" min="1" placeholder="e.g. 60" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
+                        <label class="block text-xs font-bold text-slate-700 mb-1">{{ c.current_stage === 'CNC_QC' ? 'CNC' : 'VMC' }} machine timer</label>
+                        <div class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono text-lg font-black tracking-wide text-slate-900">
+                          {{ liveRunLabel(c) }}
+                        </div>
+                        <p class="text-[10px] text-slate-500 mt-1">{{ liveRunHint(c) }}</p>
                       </div>
                       <div>
                         <label class="block text-xs font-bold text-blue-800 mb-1">Machined Output Qty (Pcs)</label>
@@ -605,7 +608,7 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                         [disabled]="getMachiningStatus(c, c.current_stage) !== 'COMPLETED'"
                         class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
                       >
-                        ✓ QC PASS → {{ c.current_stage === 'CNC_QC' ? 'Stage 6 (VMC + QC)' : (c.coating_required ? 'Stage 7 (Coating)' : 'Stage 8 (Final Inspection)') }}
+                        ✓ QC PASS → {{ qcPassLabel(c) }}
                       </button>
                       <button
                         (click)="submitQc(c.current_stage, 'REWORK')"
@@ -788,8 +791,8 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                 <div class="flex justify-between"><span class="text-slate-500">RM QC</span><span class="font-bold">{{ c.rm_qc_status }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Heat Treat</span><span class="font-bold">{{ c.heat_treatment_required ? c.heat_treatment_status : 'SKIPPED' }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Rusting</span><span class="font-bold">{{ c.rusting_required ? c.rusting_status : 'SKIPPED' }}</span></div>
-                <div class="flex justify-between"><span class="text-slate-500">CNC QC</span><span class="font-bold">{{ c.cnc_qc_status }}</span></div>
-                <div class="flex justify-between"><span class="text-slate-500">VMC QC</span><span class="font-bold">{{ c.vmc_qc_status }}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">CNC</span><span class="font-bold">{{ c.cnc_required === false ? 'SKIPPED' : c.cnc_qc_status }}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">VMC</span><span class="font-bold">{{ c.vmc_required === false ? 'SKIPPED' : c.vmc_qc_status }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Coating</span><span class="font-bold">{{ c.coating_required ? c.coating_status : 'SKIPPED' }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Final QC</span><span class="font-bold">{{ c.final_qc_status }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Dispatch Op</span><span class="font-bold text-emerald-700">{{ c.dispatchOperator?.full_name || 'Unassigned' }}</span></div>
@@ -816,6 +819,28 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                     <span class="font-semibold text-slate-700">Rusting Required</span>
                     <input type="checkbox" [checked]="c.rusting_required" [disabled]="c.rusting_status === 'COMPLETED' || c.rusting_status === 'OUT_SENT'" (change)="toggleOptional('rusting_required', $any($event.target).checked)" />
                   </label>
+                  <label class="flex items-center justify-between p-2 rounded-lg bg-indigo-50/60 border border-indigo-100 cursor-pointer">
+                    <span class="font-semibold text-slate-700">CNC Required</span>
+                    <input type="checkbox" [checked]="c.cnc_required !== false" [disabled]="machineChoiceLocked(c, 'cnc')" (change)="toggleOptional('cnc_required', $any($event.target).checked, $event)" />
+                  </label>
+                  <label class="flex items-center justify-between p-2 rounded-lg bg-violet-50/60 border border-violet-100 cursor-pointer">
+                    <span class="font-semibold text-slate-700">VMC Required</span>
+                    <input type="checkbox" [checked]="c.vmc_required !== false" [disabled]="machineChoiceLocked(c, 'vmc')" (change)="toggleOptional('vmc_required', $any($event.target).checked, $event)" />
+                  </label>
+                  <div class="pt-2 border-t space-y-1.5">
+                    <p class="font-bold text-sm text-slate-900">Process order</p>
+                    <p class="text-[11px] text-slate-500">Change this only before the first process stage starts. Quote, raw material, final inspection, marking, and dispatch stay fixed.</p>
+                    @for (key of sequenceDraft; track key; let i = $index) {
+                      <div class="flex items-center justify-between px-2 py-1 rounded-lg border border-slate-200 bg-slate-50">
+                        <span class="font-semibold text-slate-700">{{ i + 1 }}. {{ processLabel(key) }}</span>
+                        <span class="flex gap-1">
+                          <button type="button" (click)="moveSequence(i, -1)" [disabled]="!canReorder(c) || i === 0" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Up</button>
+                          <button type="button" (click)="moveSequence(i, 1)" [disabled]="!canReorder(c) || i === sequenceDraft.length - 1" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Down</button>
+                        </span>
+                      </div>
+                    }
+                    <button type="button" (click)="saveSequence()" [disabled]="!canReorder(c)" class="w-full py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-40 cursor-pointer">Save process order</button>
+                  </div>
                   <label class="flex items-center justify-between p-2 rounded-lg bg-teal-50/60 border border-teal-100 cursor-pointer">
                     <span class="font-semibold text-slate-700">Coating Required</span>
                     <input type="checkbox" [checked]="c.coating_required" [disabled]="c.coating_status === 'COMPLETED' || c.coating_status === 'OUT_SENT'" (change)="toggleOptional('coating_required', $any($event.target).checked)" />
@@ -1027,14 +1052,20 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
                 <div class="overflow-x-auto border border-slate-100 rounded-xl">
                   <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-slate-500 font-bold">
-                      <tr><th class="px-3 py-2">Stage</th><th class="px-3 py-2">Machine / Operator</th><th class="px-3 py-2">Prog / Time</th><th class="px-3 py-2 text-right">In → Out</th></tr>
+                      <tr><th class="px-3 py-2">Stage</th><th class="px-3 py-2">Machine / Operator</th><th class="px-3 py-2">Prog / Actual run</th><th class="px-3 py-2 text-right">In → Out</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                       @for (op of tr.machining_operations || []; track $index) {
                         <tr>
-                          <td class="px-3 py-2 font-bold">{{ op.stage }} @if (op.is_rework) { <span class="text-amber-600">(RW)</span> }</td>
+                          <td class="px-3 py-2 font-bold">{{ op.stage === 'CNC_QC' ? 'CNC' : (op.stage === 'VMC_QC' ? 'VMC' : op.stage) }} @if (op.is_rework) { <span class="text-amber-600">(RW)</span> }</td>
                           <td class="px-3 py-2">{{ op.machine || '—' }}<div class="text-[10px] text-slate-400">{{ op.operator || '—' }}</div></td>
-                          <td class="px-3 py-2">{{ op.program_no || '—' }} • {{ op.run_time_mins }}m</td>
+                          <td class="px-3 py-2">
+                            <div>{{ op.program_no || '—' }}</div>
+                            <div class="font-bold text-slate-900">{{ formatRunSpan(op) }}</div>
+                            @if (op.started_at) {
+                              <div class="text-[10px] text-slate-400">{{ op.started_at | date:'dd MMM, HH:mm:ss' }} → {{ op.ended_at ? (op.ended_at | date:'dd MMM, HH:mm:ss') : 'still running' }}</div>
+                            }
+                          </td>
                           <td class="px-3 py-2 text-right font-bold">{{ op.input_qty }} → {{ op.output_qty }}</td>
                         </tr>
                       } @empty {
@@ -1114,7 +1145,7 @@ import { isAdminRole, ROUTE_CARD_STAGES } from '../../core/constants/role.consta
     </div>
   `,
 })
-export class RouteCardDetailComponent implements OnInit {
+export class RouteCardDetailComponent implements OnInit, OnDestroy {
   readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notify = inject(NotificationService);
@@ -1155,7 +1186,9 @@ export class RouteCardDetailComponent implements OnInit {
     complete_stage: true,
   };
 
-  opForm: any = { machine_id: '', program_no: '', run_time_mins: 60, output_qty: 10 };
+  opForm: any = { machine_id: '', program_no: '', output_qty: 10 };
+  private readonly nowTick = signal(Date.now());
+  private timerId: ReturnType<typeof setInterval> | null = null;
   qcForm: any = { passed_qty: 0, rework_qty: 0, rejected_qty: 0, defect_reason: '', dimension_notes: '' };
   markForm: any = { marking_serial_from: '', marking_serial_to: '', marking_cost: 0 };
   dispatchForm: any = { transporter_name: '', vehicle_no: '' };
@@ -1166,7 +1199,36 @@ export class RouteCardDetailComponent implements OnInit {
     return isAdminRole(this.auth.currentUser());
   }
 
+  ngOnDestroy(): void {
+    if (this.timerId) clearInterval(this.timerId);
+  }
+
+  liveRunLabel(c: any): string {
+    this.nowTick();
+    const started = this.openRunStartedAt(c);
+    if (!started) return '0h 0m 0s';
+    const seconds = Math.max(0, Math.floor((Date.now() - new Date(started).getTime()) / 1000));
+    return this.formatDuration(seconds);
+  }
+
+  liveRunHint(c: any): string {
+    const started = this.openRunStartedAt(c);
+    if (!started) return 'Timer starts when you click Start';
+    return `Running since ${new Date(started).toLocaleTimeString()}`;
+  }
+
+  private openRunStartedAt(c: any): string | null {
+    if (!c || this.getMachiningStatus(c, c.current_stage) !== 'IN_PROGRESS') return null;
+    const logs = c.operationLogs || [];
+    const open = [...logs].reverse().find((op: any) => op.stage === c.current_stage && op.status === 'IN_PROGRESS' && op.started_at);
+    if (open?.started_at) return open.started_at;
+    if (c.current_stage === 'CNC_QC') return c.cnc_started_at || null;
+    if (c.current_stage === 'VMC_QC') return c.vmc_started_at || null;
+    return null;
+  }
+
   ngOnInit(): void {
+    this.timerId = setInterval(() => this.nowTick.set(Date.now()), 1000);
     this.route.params.subscribe((p) => {
       this.cardId = Number(p['id']);
       this.loadCard();
@@ -1203,6 +1265,7 @@ export class RouteCardDetailComponent implements OnInit {
         const d = res.data;
         this.card.set(d);
         this.selectedDispatchOperatorId = d.dispatch_operator_id || '';
+        this.sequenceDraft = this.sequenceFromCard(d);
         this.syncFormsFromCard(d);
       },
     });
@@ -1333,14 +1396,82 @@ export class RouteCardDetailComponent implements OnInit {
     if (c.current_stage === st.key) {
       return 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-200 shadow-sm';
     }
-    if (this.isStagePast(c.current_stage, st.order)) {
+    if (this.isStagePast(c, c.current_stage, st.order)) {
       return 'bg-emerald-600 text-white border-emerald-600';
     }
     return 'bg-slate-50 text-slate-400 border-slate-200';
   }
 
-  isStagePast(currentKey: string, order: number): boolean {
-    const cur = this.stages.find((s) => s.key === currentKey)?.order ?? 0;
+  sequenceDraft: string[] = [...PROCESS_STAGE_KEYS];
+
+  cardStages(c: any) {
+    return stagePlanKeys(c?.process_sequence).map((key, index) => {
+      const meta = this.stages.find((stage) => stage.key === key);
+      return { ...(meta || { key, shortLabel: key, label: key, hasQcGate: false, isOptional: false }), order: index + 1 };
+    });
+  }
+
+  sequenceFromCard(c: any): string[] {
+    const keys = stagePlanKeys(c?.process_sequence);
+    return keys.filter((key) => (PROCESS_STAGE_KEYS as readonly string[]).includes(key));
+  }
+
+  processLabel(key: string): string {
+    return this.stages.find((stage) => stage.key === key)?.shortLabel || key;
+  }
+
+  canReorder(c: any): boolean {
+    if (!c || !['QUOTE_PO', 'RM_QC'].includes(c.current_stage)) return false;
+    const statuses = [c.heat_treatment_status, c.rusting_status, c.cnc_status, c.vmc_status, c.coating_status];
+    return statuses.every((status) => !status || status === 'PENDING' || status === 'SKIPPED');
+  }
+
+  moveSequence(index: number, delta: number): void {
+    const next = index + delta;
+    const list = [...this.sequenceDraft];
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
+    this.sequenceDraft = list;
+  }
+
+  saveSequence(): void {
+    this.stageAction('SET_PROCESS_SEQUENCE', { process_sequence: this.sequenceDraft });
+  }
+
+  formatRunSpan(op: any): string {
+    if (op?.elapsed_seconds != null) return this.formatDuration(Number(op.elapsed_seconds));
+    if (op?.started_at && op?.ended_at) {
+      const seconds = Math.max(0, Math.floor((new Date(op.ended_at).getTime() - new Date(op.started_at).getTime()) / 1000));
+      return this.formatDuration(seconds);
+    }
+    const mins = Number(op?.run_time_mins || 0);
+    return this.formatDuration(Math.round(mins * 60));
+  }
+
+  formatDuration(totalSeconds: number): string {
+    const total = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return `${hours}h ${minutes}m ${seconds}s`;
+  }
+
+  rmPassTarget(c: any): string {
+    const labels: Record<string, string> = {
+      HEAT_TREATMENT: 'Heat Treatment',
+      RUSTING: 'Rusting',
+      CNC_QC: 'CNC + QC',
+      VMC_QC: 'VMC + QC',
+      COATING: 'Coating',
+      FINAL_INSPECTION: 'Final Inspection',
+    };
+    const next = this.nextStageKey(c, 'RM_QC');
+    return labels[next] || next;
+  }
+
+  isStagePast(c: any, currentKey: string, order: number): boolean {
+    const cur = this.cardStages(c).find((s) => s.key === currentKey)?.order ?? 0;
     return order < cur || currentKey === 'COMPLETED';
   }
 
@@ -1348,10 +1479,54 @@ export class RouteCardDetailComponent implements OnInit {
     if (key === 'HEAT_TREATMENT') return c.heat_treatment_required === false;
     if (key === 'RUSTING') return c.rusting_required !== true;
     if (key === 'COATING') return c.coating_required === false || c.coating_type === 'None';
+    if (key === 'CNC_QC') return c.cnc_required === false;
+    if (key === 'VMC_QC') return c.vmc_required === false;
     return false;
   }
 
-  toggleOptional(field: string, value: boolean): void {
+  machineChoiceLocked(c: any, which: 'cnc' | 'vmc'): boolean {
+    const status = which === 'cnc' ? c.cnc_status : c.vmc_status;
+    return !!status && status !== 'PENDING' && status !== 'SKIPPED';
+  }
+
+  qcPassLabel(c: any): string {
+    const next = this.nextStageKey(c, c.current_stage);
+    if (c.current_stage === 'CNC_QC' && next === 'VMC_QC') return 'Stage 6 (VMC + QC)';
+    if (c.current_stage === 'VMC_QC' && next === 'COATING') return 'Stage 7 (Coating)';
+    if (c.current_stage === 'VMC_QC' && next === 'FINAL_INSPECTION') return 'Stage 8 (Final Inspection)';
+    const labels: Record<string, string> = {
+      CNC_QC: 'CNC + QC',
+      VMC_QC: 'VMC + QC',
+      COATING: 'Coating',
+      FINAL_INSPECTION: 'Final Inspection',
+      MARKING: 'Marking',
+      DISPATCH_BILLING: 'Dispatch',
+      COMPLETED: 'Completed',
+    };
+    return labels[next] || next;
+  }
+
+  private nextStageKey(c: any, fromKey: string): string {
+    const order = stagePlanKeys(c?.process_sequence);
+    let idx = order.indexOf(fromKey);
+    while (idx < order.length - 1) {
+      idx += 1;
+      if (!this.isStageSkipped(c, order[idx])) return order[idx];
+    }
+    return 'COMPLETED';
+  }
+
+  toggleOptional(field: string, value: boolean, event?: Event): void {
+    const c = this.card();
+    if (c && (field === 'cnc_required' || field === 'vmc_required') && !value) {
+      const otherOn = field === 'cnc_required' ? c.vmc_required !== false : c.cnc_required !== false;
+      if (!otherOn) {
+        const input = event?.target as HTMLInputElement | undefined;
+        if (input) input.checked = true;
+        this.notify.error('At least one of CNC or VMC is required');
+        return;
+      }
+    }
     this.stageAction('UPDATE_OPTIONAL_STAGES', { [field]: value });
   }
 
@@ -1436,7 +1611,12 @@ export class RouteCardDetailComponent implements OnInit {
 
   stageAction(action: string, extra: any): void {
     this.api.post<any>(`route-cards/${this.cardId}/stage-action`, { action, ...extra }).subscribe({
-      next: (res) => { this.card.set(res.data); this.syncFormsFromCard(res.data); this.notify.success(`Action ${action} completed`); },
+      next: (res) => {
+        this.card.set(res.data);
+        if (action === 'SET_PROCESS_SEQUENCE') this.sequenceDraft = this.sequenceFromCard(res.data);
+        this.syncFormsFromCard(res.data);
+        this.notify.success(`Action ${action} completed`);
+      },
       error: (err) => this.notify.error(err.error?.error || 'Stage action failed'),
     });
   }

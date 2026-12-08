@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
+import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
 
 @Component({
   selector: 'app-route-cards',
@@ -93,6 +93,12 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
                       </span>
                       <span class="px-1.5 py-0.5 rounded" [class.bg-orange-100]="rc.rusting_required" [class.text-orange-800]="rc.rusting_required" [class.bg-slate-100]="!rc.rusting_required" [class.text-slate-400]="!rc.rusting_required">
                         Rust: {{ rc.rusting_required ? (rc.rusting_mode === 'VENDOR' ? 'Out' : 'In') : 'Skip' }}
+                      </span>
+                      <span class="px-1.5 py-0.5 rounded" [class.bg-indigo-100]="rc.cnc_required !== false" [class.text-indigo-800]="rc.cnc_required !== false" [class.bg-slate-100]="rc.cnc_required === false" [class.text-slate-400]="rc.cnc_required === false">
+                        CNC: {{ rc.cnc_required === false ? 'Skip' : 'Yes' }}
+                      </span>
+                      <span class="px-1.5 py-0.5 rounded" [class.bg-violet-100]="rc.vmc_required !== false" [class.text-violet-800]="rc.vmc_required !== false" [class.bg-slate-100]="rc.vmc_required === false" [class.text-slate-400]="rc.vmc_required === false">
+                        VMC: {{ rc.vmc_required === false ? 'Skip' : 'Yes' }}
                       </span>
                       <span class="px-1.5 py-0.5 rounded" [class.bg-emerald-100]="rc.coating_required" [class.text-emerald-800]="rc.coating_required" [class.bg-slate-100]="!rc.coating_required" [class.text-slate-400]="!rc.coating_required">
                         Coat: {{ rc.coating_required ? (rc.coating_mode === 'VENDOR' ? 'Out' : 'In') : 'Skip' }}
@@ -304,6 +310,19 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
                 }
               </div>
 
+              <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="form.cnc_required" />
+                  CNC Required?
+                </label>
+              </div>
+              <div class="p-3 rounded-xl border border-violet-200 bg-violet-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="form.vmc_required" />
+                  VMC Required?
+                </label>
+              </div>
+
               <!-- Coating -->
               <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
                 <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
@@ -336,6 +355,20 @@ import { ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
                   </div>
                 }
               </div>
+            </div>
+
+            <div class="space-y-2 border-t pt-3">
+              <p class="text-xs font-bold uppercase text-slate-500">Process order</p>
+              <p class="text-[11px] text-slate-500">Quote, raw material, final inspection, marking, and dispatch stay fixed. These steps run after raw material, in the order below.</p>
+              @for (key of form.process_sequence; track key; let i = $index) {
+                <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                  <span class="font-semibold text-slate-700">{{ i + 1 }}. {{ processLabel(key) }}</span>
+                  <span class="flex gap-1">
+                    <button type="button" (click)="moveProcess(i, -1)" [disabled]="i === 0" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Up</button>
+                    <button type="button" (click)="moveProcess(i, 1)" [disabled]="i === form.process_sequence.length - 1" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Down</button>
+                  </span>
+                </div>
+              }
             </div>
 
             <div class="flex justify-end gap-2 pt-2">
@@ -498,13 +531,29 @@ export class RouteCardsComponent implements OnInit {
     rusting_mode: 'IN_HOUSE',
     rusting_vendor_id: '',
     rusting_department: '',
+    cnc_required: true,
+    vmc_required: true,
     coating_required: true,
     coating_type: 'Black Oxide',
     coating_mode: 'VENDOR',
     coating_vendor_id: '',
     coating_department: '',
+    process_sequence: [...PROCESS_STAGE_KEYS],
     release_immediately: true,
   };
+
+  processLabel(key: string): string {
+    return this.stages.find((stage) => stage.key === key)?.shortLabel || key;
+  }
+
+  moveProcess(index: number, delta: number): void {
+    const next = index + delta;
+    const list = [...this.form.process_sequence];
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
+    this.form.process_sequence = list;
+  }
 
   quickStockForm: any = {
     grade: '',
@@ -645,6 +694,10 @@ export class RouteCardsComponent implements OnInit {
     const grade = String(this.form.material_grade || '').trim();
     if (!grade) {
       this.notify.error('Please select a Raw Material Grade');
+      return;
+    }
+    if (!this.form.cnc_required && !this.form.vmc_required) {
+      this.notify.error('At least one of CNC or VMC is required');
       return;
     }
 

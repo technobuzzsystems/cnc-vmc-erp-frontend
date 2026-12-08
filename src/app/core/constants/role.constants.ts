@@ -74,13 +74,44 @@ export const ROUTE_CARD_VIEW_PERMISSIONS = [
   'workflow.dispatch.manage',
 ];
 
+export const PROCESS_STAGE_KEYS = ['HEAT_TREATMENT', 'RUSTING', 'CNC_QC', 'VMC_QC', 'COATING'] as const;
+
+export function stagePlanKeys(processSequence?: string[] | string | null): string[] {
+  const start = ['QUOTE_PO', 'RM_QC'];
+  const end = ['FINAL_INSPECTION', 'MARKING', 'DISPATCH_BILLING', 'COMPLETED'];
+  let raw: unknown = processSequence;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      raw = null;
+    }
+  }
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  if (Array.isArray(raw)) {
+    for (const key of raw) {
+      const stageKey = String(key || '').toUpperCase();
+      if ((PROCESS_STAGE_KEYS as readonly string[]).includes(stageKey) && !seen.has(stageKey)) {
+        seen.add(stageKey);
+        ordered.push(stageKey);
+      }
+    }
+  }
+  if (!ordered.length) return [...start, ...PROCESS_STAGE_KEYS, ...end];
+  for (const stageKey of PROCESS_STAGE_KEYS) {
+    if (!seen.has(stageKey)) ordered.push(stageKey);
+  }
+  return [...start, ...ordered, ...end];
+}
+
 export const ROUTE_CARD_STAGES = [
   { key: 'QUOTE_PO', order: 1, label: 'Quote & Customer PO', shortLabel: 'Quote / PO', hasQcGate: false, isOptional: false },
   { key: 'RM_QC', order: 2, label: 'R.M. Issue + QC Gate', shortLabel: 'R.M. + QC', hasQcGate: true, isOptional: false },
   { key: 'HEAT_TREATMENT', order: 3, label: 'Heat Treat (Optional)', shortLabel: 'Heat Treat', hasQcGate: false, isOptional: true },
   { key: 'RUSTING', order: 4, label: 'Rusting (Optional)', shortLabel: 'Rusting', hasQcGate: false, isOptional: true },
-  { key: 'CNC_QC', order: 5, label: 'CNC + QC Gate', shortLabel: 'CNC + QC', hasQcGate: true, isOptional: false },
-  { key: 'VMC_QC', order: 6, label: 'VMC + QC Gate', shortLabel: 'VMC + QC', hasQcGate: true, isOptional: false },
+  { key: 'CNC_QC', order: 5, label: 'CNC + QC Gate', shortLabel: 'CNC + QC', hasQcGate: true, isOptional: true },
+  { key: 'VMC_QC', order: 6, label: 'VMC + QC Gate', shortLabel: 'VMC + QC', hasQcGate: true, isOptional: true },
   { key: 'COATING', order: 7, label: 'Coating (Optional)', shortLabel: 'Coating', hasQcGate: false, isOptional: true },
   { key: 'FINAL_INSPECTION', order: 8, label: 'Final Inspection', shortLabel: 'Final QC', hasQcGate: true, isOptional: false },
   { key: 'MARKING', order: 9, label: 'Marking', shortLabel: 'Marking', hasQcGate: false, isOptional: false },

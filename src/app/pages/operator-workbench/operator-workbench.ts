@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { stagePlanKeys } from '../../core/constants/role.constants';
 
 type OperatorStage = 'HEAT_TREATMENT' | 'RUSTING' | 'CNC_QC' | 'VMC_QC' | 'COATING' | 'DISPATCH_BILLING';
 
@@ -416,7 +417,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                         {{ stage() === 'RUSTING' ? 'Rusting Process & QC Inspection' : 'Surface Coating Process & QC Inspection' }}
                       </h3>
                       <p class="text-xs text-slate-500">
-                        Step 1: Send OUT (In-House / Vendor) → Step 2: Receive IN + QC Inspect → Send OK Qty to <strong>{{ meta().nextStageHint }}</strong>.
+                        Step 1: Send OUT (In-House / Vendor) → Step 2: Receive IN + QC Inspect → Send OK Qty to <strong>{{ forwardHint(c) }}</strong>.
                       </p>
                     </div>
                     <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-800">
@@ -472,7 +473,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                   <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-3">
                     <div class="flex items-center justify-between">
                       <span class="text-xs font-extrabold uppercase text-emerald-900">
-                        Step 2: Receive IN + QC Inspection &amp; Forward to {{ meta().nextStageHint }}
+                        Step 2: Receive IN + QC Inspection &amp; Forward to {{ forwardHint(c) }}
                       </span>
                       <span class="text-[11px] font-bold text-emerald-800">Pending to Inspect: {{ getProcStats(c, stage()).pendingQty }} Pcs</span>
                     </div>
@@ -503,7 +504,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                       [disabled]="getProcStats(c, stage()).pendingQty <= 0"
                       class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer shadow-sm"
                     >
-                      ✓ Complete QC Inspection &amp; Send OK Parts → {{ meta().nextStageHint }}
+                      ✓ Complete QC Inspection &amp; Send OK Parts → {{ forwardHint(c) }}
                     </button>
                   </div>
                 </div>
@@ -520,7 +521,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                         {{ stage() === 'CNC_QC' ? 'CNC Machining Run + CNC QC Inspection' : 'VMC Machining Run + VMC QC Inspection' }}
                       </h3>
                       <p class="text-xs text-slate-500">
-                        Complete Step 1 (Machining) → Step 2 (QC Inspection) to pass OK parts to <strong>{{ meta().nextStageHint }}</strong>.
+                        Complete Step 1 (Machining) → Step 2 (QC Inspection) to pass OK parts to <strong>{{ forwardHint(c) }}</strong>.
                       </p>
                     </div>
                     <span
@@ -557,8 +558,10 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                         <input [(ngModel)]="opForm.program_no" placeholder="e.g. O1024" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
                       </div>
                       <div>
-                        <label class="block font-bold text-slate-700 mb-1">Run Time (Mins)</label>
-                        <input type="number" [(ngModel)]="opForm.run_time_mins" min="1" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
+                        <label class="block font-bold text-slate-700 mb-1">{{ stage() === 'CNC_QC' ? 'CNC' : 'VMC' }} machine timer</label>
+                        <div class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono text-base font-black text-slate-900">
+                          {{ liveRunLabel(c) }}
+                        </div>
                       </div>
                       <div>
                         <label class="block font-bold text-blue-800 mb-1">Output Qty (Pcs)</label>
@@ -616,7 +619,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                         [disabled]="getMachiningStatus(c) !== 'COMPLETED'"
                         class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
                       >
-                        ✓ PASS QC → Send to {{ meta().nextStageHint }}
+                        ✓ PASS QC → Send to {{ forwardHint(c) }}
                       </button>
                       <button
                         (click)="submitQc(c.id, 'REWORK')"
@@ -712,7 +715,7 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
     </div>
   `,
 })
-export class OperatorWorkbenchComponent implements OnInit {
+export class OperatorWorkbenchComponent implements OnInit, OnDestroy {
   readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
@@ -720,6 +723,58 @@ export class OperatorWorkbenchComponent implements OnInit {
 
   stage = signal<OperatorStage>('HEAT_TREATMENT');
   meta = computed(() => STAGE_META[this.stage()]);
+
+  forwardHint(c: any): string {
+    const plan = stagePlanKeys(c?.process_sequence);
+    const standard = stagePlanKeys(null);
+    if (plan.some((key, index) => key !== standard[index])) {
+      const idx = plan.indexOf(this.stage());
+      for (let i = idx + 1; i < plan.length; i += 1) {
+        if (!this.planStageSkipped(c, plan[i])) return this.planHint(plan[i]);
+      }
+    }
+    const stage = this.stage();
+    if (stage === 'CNC_QC') {
+      if (c?.vmc_required === false) {
+        if (c?.coating_required === false || c?.coating_type === 'None') return 'Admin Final Inspection';
+        return 'Coating';
+      }
+      return 'VMC Machining';
+    }
+    if (stage === 'RUSTING') {
+      if (c?.cnc_required === false) {
+        if (c?.vmc_required !== false) return 'VMC Machining';
+        if (c?.coating_required === false || c?.coating_type === 'None') return 'Admin Final Inspection';
+        return 'Coating';
+      }
+      return 'CNC Machining';
+    }
+    return this.meta().nextStageHint;
+  }
+
+  private planStageSkipped(c: any, key: string): boolean {
+    if (key === 'HEAT_TREATMENT') return c?.heat_treatment_required === false;
+    if (key === 'RUSTING') return c?.rusting_required !== true;
+    if (key === 'COATING') return c?.coating_required === false || !c?.coating_type || c?.coating_type === 'None';
+    if (key === 'CNC_QC') return c?.cnc_required === false;
+    if (key === 'VMC_QC') return c?.vmc_required === false;
+    return false;
+  }
+
+  private planHint(key: string): string {
+    const labels: Record<string, string> = {
+      HEAT_TREATMENT: 'Heat Treatment',
+      RUSTING: 'Rusting',
+      CNC_QC: 'CNC Machining',
+      VMC_QC: 'VMC Machining',
+      COATING: 'Coating',
+      FINAL_INSPECTION: 'Admin Final Inspection',
+      MARKING: 'Marking',
+      DISPATCH_BILLING: 'Dispatch',
+      COMPLETED: 'Completed & Dispatched',
+    };
+    return labels[key] || this.meta().nextStageHint;
+  }
 
   loading = signal(true);
   cards = signal<any[]>([]);
@@ -731,7 +786,9 @@ export class OperatorWorkbenchComponent implements OnInit {
   htDraft: Record<number, { qty: number; temperature_c: string; actual_hardness: string; remarks: string }> = {};
   procOutForm: any = { mode: 'IN_HOUSE', vendor_id: '', vendor_or_dept_name: '', quantity: 1 };
   procInForm: any = { quantity: 1, short_or_damaged_qty: 0, test_cert_or_batch_no: '', cost: 0, remarks: '' };
-  opForm: any = { machine_id: '', program_no: '', run_time_mins: 45, output_qty: 1 };
+  opForm: any = { machine_id: '', program_no: '', output_qty: 1 };
+  private readonly nowTick = signal(Date.now());
+  private timerId: ReturnType<typeof setInterval> | null = null;
   qcForm: any = { passed_qty: 0, rework_qty: 0, rejected_qty: 0, dimension_notes: '' };
   dispatchForm: any = { transporter_name: '', vehicle_no: '' };
 
@@ -756,6 +813,7 @@ export class OperatorWorkbenchComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.timerId = setInterval(() => this.nowTick.set(Date.now()), 1000);
     this.route.data.subscribe((d) => {
       const st = (d['operatorStage'] || 'HEAT_TREATMENT') as OperatorStage;
       this.stage.set(st);
@@ -854,7 +912,6 @@ export class OperatorWorkbenchComponent implements OnInit {
           ? c.cnc_machine_id || defaultMachine
           : c.vmc_machine_id || defaultMachine,
       program_no: this.stage() === 'CNC_QC' ? c.cnc_program_no || '' : c.vmc_program_no || '',
-      run_time_mins: 45,
       output_qty: qty,
     };
     this.qcForm = { passed_qty: qty, rework_qty: 0, rejected_qty: 0, dimension_notes: '' };
@@ -948,6 +1005,22 @@ export class OperatorWorkbenchComponent implements OnInit {
         },
         error: (err) => this.notify.error(err?.error?.error || 'Failed to complete QC inspection'),
       });
+  }
+
+  ngOnDestroy(): void {
+    if (this.timerId) clearInterval(this.timerId);
+  }
+
+  liveRunLabel(c: any): string {
+    this.nowTick();
+    if (this.getMachiningStatus(c) !== 'IN_PROGRESS') return '0h 0m 0s';
+    const started = this.stage() === 'CNC_QC' ? c?.cnc_started_at : c?.vmc_started_at;
+    if (!started) return '0h 0m 0s';
+    const total = Math.max(0, Math.floor((Date.now() - new Date(started).getTime()) / 1000));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return `${hours}h ${minutes}m ${seconds}s`;
   }
 
   getMachiningStatus(c: any): string {

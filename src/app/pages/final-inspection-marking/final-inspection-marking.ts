@@ -141,8 +141,12 @@ import { NotificationService } from '../../core/services/notification.service';
                   <div>
                     <label class="block font-bold text-slate-700 mb-1">Rework Target (if Rework)</label>
                     <select [(ngModel)]="finalQcDraft[c.id].rework_target_stage" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
-                      <option value="CNC_QC">CNC Machining</option>
-                      <option value="VMC_QC">VMC Machining</option>
+                      @if (c.cnc_required !== false) {
+                        <option value="CNC_QC">CNC Machining</option>
+                      }
+                      @if (c.vmc_required !== false) {
+                        <option value="VMC_QC">VMC Machining</option>
+                      }
                       <option value="COATING">Coating</option>
                       <option value="RUSTING">Rusting</option>
                     </select>
@@ -409,7 +413,7 @@ export class FinalInspectionMarkingComponent implements OnInit {
             passed_qty: Number(c.good_qty || c.quantity || 1),
             rework_qty: 0,
             rejected_qty: 0,
-            rework_target_stage: 'CNC_QC',
+            rework_target_stage: c.cnc_required === false ? 'VMC_QC' : 'CNC_QC',
             dim_ok: true,
             visual_ok: true,
             coating_ok: true,

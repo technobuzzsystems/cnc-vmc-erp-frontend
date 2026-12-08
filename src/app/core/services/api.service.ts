@@ -76,7 +76,11 @@ export class ApiService {
   openPdf(path: string, customTitle?: string): void {
     const inferredTitle =
       customTitle ||
-      (path.includes('route-card')
+      (path.includes('machine-time-report')
+        ? 'Machine Execution Time Report'
+        : path.includes('machine-time-summary')
+        ? 'All Job Cards — Machine Execution Time Report'
+        : path.includes('route-card')
         ? 'Job Card PDF'
         : path.includes('job-work-challan')
         ? 'Job-Work Challan / Slip PDF'

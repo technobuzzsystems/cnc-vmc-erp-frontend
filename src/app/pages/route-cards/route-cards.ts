@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import * as XLSX from 'xlsx';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
@@ -17,9 +18,29 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
           <h1 class="text-2xl font-bold text-slate-900">11-Stage Job Cards</h1>
           <p class="text-sm text-slate-500 mt-1">Track jobs through Customer PO, RM QC, Optional Heat Treat (In/Out), Optional Rusting (In/Out), CNC, VMC, Optional Coating (In/Out), Final QC, Marking &amp; Dispatch</p>
         </div>
-        <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
-          + New Job Card
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            (click)="exportAllMachineTimeExcel()"
+            class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 hover:border-slate-400 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            title="Export CNC & VMC machine execution time for all visible Job Cards to Excel"
+          >
+            <span class="material-symbols-outlined text-[16px] text-emerald-600">table_view</span>
+            Export Time (Excel)
+          </button>
+          <button
+            type="button"
+            (click)="exportAllMachineTimePdf()"
+            class="px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            title="View & download CNC & VMC machine execution time PDF summary for all visible Job Cards"
+          >
+            <span class="material-symbols-outlined text-[16px]">schedule</span>
+            Time Report (PDF)
+          </button>
+          <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
+            + New Job Card
+          </button>
+        </div>
       </div>
 
       <!-- Stage Filter Pills -->
@@ -66,6 +87,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                 <th class="px-4 py-3">Customer / PO</th>
                 <th class="px-4 py-3">Part / Material</th>
                 <th class="px-4 py-3">Optional Stages</th>
+                <th class="px-4 py-3">Machine Execution Time</th>
                 <th class="px-4 py-3">Current Stage</th>
                 <th class="px-4 py-3">Status</th>
                 <th class="px-4 py-3">Good / Rej</th>
@@ -74,8 +96,9 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
             </thead>
             <tbody class="divide-y divide-slate-100">
               @for (rc of routeCards(); track rc.id) {
+                @let mt = getMachineTimeSummary(rc);
                 <tr class="hover:bg-slate-50/70">
-                  <td class="px-4 py-3 font-bold text-slate-900">
+                  <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
                     <a [routerLink]="['/job-cards', rc.id]" class="text-emerald-700 hover:underline">{{ rc.route_card_no }}</a>
                   </td>
                   <td class="px-4 py-3">
@@ -106,6 +129,26 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     </div>
                   </td>
                   <td class="px-4 py-3">
+                    <div class="space-y-1 text-[11px] min-w-[150px]">
+                      @if (rc.cnc_required !== false) {
+                        <div class="flex items-center justify-between gap-2" [title]="mt.cncMachine">
+                          <span class="font-bold text-indigo-700">CNC:</span>
+                          <span class="font-bold text-slate-800">{{ mt.cncFormatted }}</span>
+                        </div>
+                      }
+                      @if (rc.vmc_required !== false) {
+                        <div class="flex items-center justify-between gap-2" [title]="mt.vmcMachine">
+                          <span class="font-bold text-violet-700">VMC:</span>
+                          <span class="font-bold text-slate-800">{{ mt.vmcFormatted }}</span>
+                        </div>
+                      }
+                      <div class="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-100">
+                        <span class="font-extrabold text-slate-500 uppercase text-[10px]">Total:</span>
+                        <span class="font-extrabold text-emerald-700">{{ mt.totalFormatted }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3">
                     <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">{{ rc.current_stage }}</span>
                   </td>
                   <td class="px-4 py-3">
@@ -121,14 +164,32 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                       {{ rc.status }}
                     </span>
                   </td>
-                  <td class="px-4 py-3 font-semibold text-slate-700">{{ rc.good_qty }} / {{ rc.rejected_qty }}</td>
-                  <td class="px-4 py-3 text-right space-x-2">
-                    <a [routerLink]="['/route-cards', rc.id]" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">Open Console</a>
-                    <button (click)="api.openPdf('pdf/route-card/' + rc.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">PDF</button>
+                  <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">{{ rc.good_qty }} / {{ rc.rejected_qty }}</td>
+                  <td class="px-4 py-3 text-right">
+                    <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                      <a [routerLink]="['/route-cards', rc.id]" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 whitespace-nowrap">Open Console</a>
+                      <button
+                        type="button"
+                        (click)="openMachineTimeReportPdf(rc)"
+                        class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold hover:bg-indigo-100 cursor-pointer whitespace-nowrap"
+                        title="Open Machine Execution Time Report (PDF)"
+                      >
+                        Time PDF
+                      </button>
+                      <button
+                        type="button"
+                        (click)="exportSingleMachineTimeExcel(rc)"
+                        class="px-2 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold hover:bg-teal-100 cursor-pointer whitespace-nowrap"
+                        title="Download Machine Execution Time Report (Excel)"
+                      >
+                        Time XLS
+                      </button>
+                      <button (click)="api.openPdf('pdf/route-card/' + rc.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">PDF</button>
+                    </div>
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">No job cards match your filter.</td></tr>
+                <tr><td colspan="9" class="px-4 py-10 text-center text-slate-400">No job cards match your filter.</td></tr>
               }
             </tbody>
           </table>
@@ -748,5 +809,320 @@ export class RouteCardsComponent implements OnInit {
         },
         error: () => this.notify.error('Could not verify Raw Material stock availability'),
       });
+  }
+
+  private getOpDurationSeconds(op: any): number {
+    if (!op) return 0;
+    if (op.status === 'IN_PROGRESS' && op.started_at) {
+      return Math.max(0, Math.floor((Date.now() - new Date(op.started_at).getTime()) / 1000));
+    }
+    const mins = Number(op.run_time_mins || 0);
+    if (mins > 0) return Math.round(mins * 60);
+    if (op.started_at && op.ended_at) {
+      return Math.max(0, Math.floor((new Date(op.ended_at).getTime() - new Date(op.started_at).getTime()) / 1000));
+    }
+    return 0;
+  }
+
+  private formatSimpleDuration(totalSeconds: number): string {
+    const sec = Math.max(0, Math.round(Number(totalSeconds) || 0));
+    if (sec === 0) return '0m';
+    if (sec < 60) return `${sec}s`;
+    const hrs = Math.floor(sec / 3600);
+    const mins = Math.floor((sec % 3600) / 60);
+    const remSec = sec % 60;
+    if (hrs > 0) {
+      return remSec > 0 ? `${hrs}h ${mins}m ${remSec}s` : `${hrs}h ${mins}m`;
+    }
+    return remSec > 0 ? `${mins}m ${remSec}s` : `${mins}m`;
+  }
+
+  getMachineTimeSummary(rc: any) {
+    const logs: any[] = Array.isArray(rc?.operationLogs) ? rc.operationLogs : [];
+    const cncLogs = logs.filter((l) => l.stage === 'CNC_QC');
+    const vmcLogs = logs.filter((l) => l.stage === 'VMC_QC');
+    const roughLogs = logs.filter((l) => l.stage === 'ROUGHING');
+
+    const cncSeconds =
+      cncLogs.length > 0
+        ? cncLogs.reduce((sum, op) => sum + this.getOpDurationSeconds(op), 0)
+        : Math.round(Number(rc?.cnc_run_time_mins || 0) * 60);
+
+    const vmcSeconds =
+      vmcLogs.length > 0
+        ? vmcLogs.reduce((sum, op) => sum + this.getOpDurationSeconds(op), 0)
+        : Math.round(Number(rc?.vmc_run_time_mins || 0) * 60);
+
+    const roughSeconds =
+      roughLogs.length > 0
+        ? roughLogs.reduce((sum, op) => sum + this.getOpDurationSeconds(op), 0)
+        : Math.round(Number(rc?.roughing_run_time_mins || 0) * 60);
+
+    const cncNames = Array.from(
+      new Set(cncLogs.map((l) => l.machine_name).filter(Boolean))
+    );
+    const vmcNames = Array.from(
+      new Set(vmcLogs.map((l) => l.machine_name).filter(Boolean))
+    );
+
+    const cncMachine =
+      rc?.cnc_required === false
+        ? 'Not Used'
+        : cncNames.join(', ') || rc?.cncMachine?.name || 'Not Assigned Yet';
+    const vmcMachine =
+      rc?.vmc_required === false
+        ? 'Not Used'
+        : vmcNames.join(', ') || rc?.vmcMachine?.name || 'Not Assigned Yet';
+
+    const cncRunning = cncLogs.some((l) => l.status === 'IN_PROGRESS');
+    const vmcRunning = vmcLogs.some((l) => l.status === 'IN_PROGRESS');
+
+    const totalSeconds = cncSeconds + vmcSeconds + roughSeconds;
+
+    return {
+      cncSeconds,
+      vmcSeconds,
+      roughSeconds,
+      totalSeconds,
+      cncMachine,
+      vmcMachine,
+      cncFormatted:
+        rc?.cnc_required === false
+          ? 'Not Used'
+          : cncSeconds > 0
+          ? `${this.formatSimpleDuration(cncSeconds)}${cncRunning ? ' (Live)' : ''}`
+          : rc?.cnc_status === 'IN_PROGRESS'
+          ? 'Running'
+          : '0m',
+      vmcFormatted:
+        rc?.vmc_required === false
+          ? 'Not Used'
+          : vmcSeconds > 0
+          ? `${this.formatSimpleDuration(vmcSeconds)}${vmcRunning ? ' (Live)' : ''}`
+          : rc?.vmc_status === 'IN_PROGRESS'
+          ? 'Running'
+          : '0m',
+      totalFormatted: this.formatSimpleDuration(totalSeconds),
+      logs,
+    };
+  }
+
+  openMachineTimeReportPdf(rc: any): void {
+    this.api.openPdf(
+      `pdf/machine-time-report/${rc.id}`,
+      `Machine Execution Time — ${rc.route_card_no}`
+    );
+  }
+
+  exportAllMachineTimePdf(): void {
+    const query = new URLSearchParams();
+    if (this.selectedStage) query.set('stage', this.selectedStage);
+    if (this.statusFilter) query.set('status', this.statusFilter);
+    if (this.search.trim()) query.set('search', this.search.trim());
+    const qs = query.toString();
+    this.api.openPdf(
+      `pdf/machine-time-summary${qs ? `?${qs}` : ''}`,
+      'All Job Cards — Machine Execution Time Report'
+    );
+  }
+
+  exportSingleMachineTimeExcel(rc: any): void {
+    const mt = this.getMachineTimeSummary(rc);
+    const machineMap = new Map<string, { process: string; machine: string; runs: number; seconds: number; status: string }>();
+
+    for (const op of mt.logs) {
+      const process = op.stage === 'CNC_QC' ? 'CNC' : op.stage === 'VMC_QC' ? 'VMC' : op.stage === 'ROUGHING' ? 'Roughing' : op.stage;
+      const machine = op.machine_name || (op.stage === 'CNC_QC' ? rc.cncMachine?.name : rc.vmcMachine?.name) || `${process} Machine`;
+      const key = `${process}::${machine}`;
+      const sec = this.getOpDurationSeconds(op);
+      if (!machineMap.has(key)) {
+        machineMap.set(key, { process, machine, runs: 0, seconds: 0, status: op.status || 'COMPLETED' });
+      }
+      const entry = machineMap.get(key)!;
+      entry.runs += 1;
+      entry.seconds += sec;
+      if (op.status === 'IN_PROGRESS') entry.status = 'IN PROGRESS';
+    }
+
+    if (!mt.logs.some((l) => l.stage === 'CNC_QC')) {
+      machineMap.set('CNC::DEFAULT', {
+        process: 'CNC',
+        machine: mt.cncMachine,
+        runs: mt.cncSeconds > 0 ? 1 : 0,
+        seconds: mt.cncSeconds,
+        status: rc.cnc_required === false ? 'SKIPPED' : rc.cnc_status || 'PENDING',
+      });
+    }
+    if (!mt.logs.some((l) => l.stage === 'VMC_QC')) {
+      machineMap.set('VMC::DEFAULT', {
+        process: 'VMC',
+        machine: mt.vmcMachine,
+        runs: mt.vmcSeconds > 0 ? 1 : 0,
+        seconds: mt.vmcSeconds,
+        status: rc.vmc_required === false ? 'SKIPPED' : rc.vmc_status || 'PENDING',
+      });
+    }
+
+    const summaryRows: any[] = Array.from(machineMap.values()).map((m) => ({
+      'Job Card No': rc.route_card_no,
+      'Customer': rc.customer?.company_name || rc.customer_name || '—',
+      'Part Name': rc.part_name || '—',
+      'Process': m.process,
+      'Machine Used': m.machine,
+      'Status': m.status,
+      'Runs': m.runs,
+      'Execution Time': m.status === 'SKIPPED' ? 'Not Used' : this.formatSimpleDuration(m.seconds),
+      'Execution Time (Mins)': m.status === 'SKIPPED' ? 0 : Number((m.seconds / 60).toFixed(2)),
+    }));
+
+    summaryRows.push({
+      'Job Card No': rc.route_card_no,
+      'Customer': '',
+      'Part Name': 'TOTAL MACHINE EXECUTION TIME',
+      'Process': 'ALL',
+      'Machine Used': '',
+      'Status': '',
+      'Runs': mt.logs.length,
+      'Execution Time': mt.totalFormatted,
+      'Execution Time (Mins)': Number((mt.totalSeconds / 60).toFixed(2)),
+    });
+
+    const wb = XLSX.utils.book_new();
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    wsSummary['!cols'] = [
+      { wch: 16 }, { wch: 24 }, { wch: 28 }, { wch: 10 }, { wch: 28 }, { wch: 14 }, { wch: 8 }, { wch: 18 }, { wch: 20 },
+    ];
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Machine Time Summary');
+
+    if (mt.logs.length > 0) {
+      const runRows = mt.logs.map((op: any) => {
+        const sec = this.getOpDurationSeconds(op);
+        return {
+          'Job Card No': rc.route_card_no,
+          'Process': op.stage === 'CNC_QC' ? 'CNC' : op.stage === 'VMC_QC' ? 'VMC' : op.stage,
+          'Run #': op.run_no,
+          'Rework': op.is_rework ? 'Yes' : 'No',
+          'Machine Name': op.machine_name || '—',
+          'Operator': op.operator_name || '—',
+          'Started At': op.started_at ? new Date(op.started_at).toLocaleString('en-IN') : '—',
+          'Completed At': op.status === 'IN_PROGRESS' ? 'Running Now' : op.ended_at ? new Date(op.ended_at).toLocaleString('en-IN') : '—',
+          'Execution Time': this.formatSimpleDuration(sec),
+          'Execution Time (Mins)': Number((sec / 60).toFixed(2)),
+        };
+      });
+      const wsRuns = XLSX.utils.json_to_sheet(runRows);
+      wsRuns['!cols'] = [
+        { wch: 16 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 26 }, { wch: 18 }, { wch: 22 }, { wch: 22 }, { wch: 16 }, { wch: 20 },
+      ];
+      XLSX.utils.book_append_sheet(wb, wsRuns, 'Run-by-Run Log');
+    }
+
+    XLSX.writeFile(wb, `Machine-Time-${rc.route_card_no}.xlsx`);
+    this.notify.success(`Exported Machine Execution Time Excel for ${rc.route_card_no}`);
+  }
+
+  exportAllMachineTimeExcel(): void {
+    const cards = this.routeCards();
+    if (!cards.length) {
+      this.notify.warning('No Job Cards to export');
+      return;
+    }
+
+    let grandCncSec = 0;
+    let grandVmcSec = 0;
+    let grandTotalSec = 0;
+
+    const rows: any[] = cards.map((rc) => {
+      const mt = this.getMachineTimeSummary(rc);
+      grandCncSec += mt.cncSeconds;
+      grandVmcSec += mt.vmcSeconds;
+      grandTotalSec += mt.totalSeconds;
+
+      const usedProcesses = [
+        rc.cnc_required !== false ? 'CNC' : null,
+        rc.vmc_required !== false ? 'VMC' : null,
+      ]
+        .filter(Boolean)
+        .join(' + ');
+
+      return {
+        'Job Card No': rc.route_card_no,
+        'Customer': rc.customer?.company_name || rc.customer_name || '—',
+        'Part Name': rc.part_name || '—',
+        'Qty': rc.quantity || 0,
+        'Machines Used': usedProcesses || 'None',
+        'CNC Machine': mt.cncMachine,
+        'CNC Execution Time': mt.cncFormatted,
+        'CNC Mins': rc.cnc_required === false ? 0 : Number((mt.cncSeconds / 60).toFixed(2)),
+        'VMC Machine': mt.vmcMachine,
+        'VMC Execution Time': mt.vmcFormatted,
+        'VMC Mins': rc.vmc_required === false ? 0 : Number((mt.vmcSeconds / 60).toFixed(2)),
+        'Total Execution Time': mt.totalFormatted,
+        'Total Mins': Number((mt.totalSeconds / 60).toFixed(2)),
+        'Current Stage': rc.current_stage,
+        'Status': rc.status,
+      };
+    });
+
+    rows.push({
+      'Job Card No': 'TOTAL',
+      'Customer': `${cards.length} Job Card(s)`,
+      'Part Name': '',
+      'Qty': '',
+      'Machines Used': '',
+      'CNC Machine': '',
+      'CNC Execution Time': this.formatSimpleDuration(grandCncSec),
+      'CNC Mins': Number((grandCncSec / 60).toFixed(2)),
+      'VMC Machine': '',
+      'VMC Execution Time': this.formatSimpleDuration(grandVmcSec),
+      'VMC Mins': Number((grandVmcSec / 60).toFixed(2)),
+      'Total Execution Time': this.formatSimpleDuration(grandTotalSec),
+      'Total Mins': Number((grandTotalSec / 60).toFixed(2)),
+      'Current Stage': '',
+      'Status': '',
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [
+      { wch: 16 }, { wch: 24 }, { wch: 28 }, { wch: 8 }, { wch: 14 },
+      { wch: 26 }, { wch: 18 }, { wch: 11 },
+      { wch: 26 }, { wch: 18 }, { wch: 11 },
+      { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 12 },
+    ];
+    XLSX.utils.book_append_sheet(wb, ws, 'Job Card Machine Time');
+
+    // Sheet 2: Detailed Machine-Wise Runs across all visible Job Cards
+    const runRows: any[] = [];
+    for (const rc of cards) {
+      const logs: any[] = Array.isArray(rc.operationLogs) ? rc.operationLogs : [];
+      for (const op of logs) {
+        const sec = this.getOpDurationSeconds(op);
+        runRows.push({
+          'Job Card No': rc.route_card_no,
+          'Part Name': rc.part_name || '—',
+          'Process': op.stage === 'CNC_QC' ? 'CNC' : op.stage === 'VMC_QC' ? 'VMC' : op.stage,
+          'Run #': op.run_no,
+          'Rework': op.is_rework ? 'Yes' : 'No',
+          'Machine Name': op.machine_name || '—',
+          'Operator': op.operator_name || '—',
+          'Started At': op.started_at ? new Date(op.started_at).toLocaleString('en-IN') : '—',
+          'Completed At': op.status === 'IN_PROGRESS' ? 'Running Now' : op.ended_at ? new Date(op.ended_at).toLocaleString('en-IN') : '—',
+          'Execution Time': this.formatSimpleDuration(sec),
+          'Execution Time (Mins)': Number((sec / 60).toFixed(2)),
+        });
+      }
+    }
+    if (runRows.length > 0) {
+      const wsRuns = XLSX.utils.json_to_sheet(runRows);
+      wsRuns['!cols'] = [
+        { wch: 16 }, { wch: 26 }, { wch: 10 }, { wch: 8 }, { wch: 8 },
+        { wch: 26 }, { wch: 18 }, { wch: 22 }, { wch: 22 }, { wch: 16 }, { wch: 20 },
+      ];
+      XLSX.utils.book_append_sheet(wb, wsRuns, 'Machine-Wise Runs');
+    }
+
+    XLSX.writeFile(wb, `Job-Cards-Machine-Execution-Time.xlsx`);
+    this.notify.success(`Exported Machine Execution Time Excel (${cards.length} Job Cards)`);
   }
 }

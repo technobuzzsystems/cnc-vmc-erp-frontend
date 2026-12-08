@@ -777,19 +777,25 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.sidebarOpen.set(false);
   }
 
-  isDesktop(): boolean {
-    return typeof window !== 'undefined' && window.innerWidth >= 768;
+  readonly isDesktop = signal<boolean>(typeof window !== 'undefined' ? window.innerWidth >= 768 : true);
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    const desktop = typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
+    if (this.isDesktop() !== desktop) {
+      this.isDesktop.set(desktop);
+    }
   }
 
-  sidebarToggleIcon(): string {
+  readonly sidebarToggleIcon = computed<string>(() => {
     if (!this.isDesktop()) return 'menu';
     return this.sidebarCollapsed() ? 'panel-left-open' : 'panel-left-close';
-  }
+  });
 
-  sidebarToggleTitle(): string {
+  readonly sidebarToggleTitle = computed<string>(() => {
     if (!this.isDesktop()) return this.sidebarOpen() ? 'Close menu' : 'Open menu';
     return this.sidebarCollapsed() ? 'Expand menu' : 'Collapse menu';
-  }
+  });
 
   toggleSidebar() {
     if (this.isDesktop()) this.toggleDesktopSidebar();

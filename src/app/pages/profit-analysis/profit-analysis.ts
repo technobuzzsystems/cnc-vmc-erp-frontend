@@ -86,10 +86,17 @@ import { ApiService } from '../../core/services/api.service';
 export class ProfitAnalysisComponent implements OnInit {
   private readonly api = inject(ApiService);
   report = signal<any>(null);
+  errorMsg = signal<string | null>(null);
 
   ngOnInit(): void {
     this.api.get<any>('reports/profit-analysis').subscribe({
-      next: (res) => this.report.set(res),
+      next: (res) => {
+        this.errorMsg.set(null);
+        this.report.set(res);
+      },
+      error: (err) => {
+        this.errorMsg.set(err?.error?.error || 'Failed to load profitability analysis.');
+      },
     });
   }
 }

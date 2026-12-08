@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { environment } from '../../../environments/environment';
 
 @Component({
@@ -483,6 +484,7 @@ export class JobCardSheetComponent implements OnInit {
   readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly notify = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   card = signal<any>(null);
   loading = signal(true);
@@ -581,13 +583,22 @@ export class JobCardSheetComponent implements OnInit {
   }
 
   removeAttachment(attachmentId: number): void {
-    if (!confirm('Remove this uploaded file?')) return;
-    this.api.delete<any>(`route-cards/${this.cardId}/attachments/${attachmentId}`).subscribe({
-      next: () => {
-        this.notify.success('Attachment removed');
-        this.loadCard();
-      },
-      error: (err) => this.notify.error(err?.error?.error || 'Failed to remove attachment'),
-    });
+    this.dialogs
+      .confirm({
+        title: 'Remove Uploaded File?',
+        message: 'Are you sure you want to remove this uploaded file from the Job Card?',
+        tone: 'danger',
+        confirmText: 'Remove',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.api.delete<any>(`route-cards/${this.cardId}/attachments/${attachmentId}`).subscribe({
+          next: () => {
+            this.notify.success('Attachment removed');
+            this.loadCard();
+          },
+          error: (err) => this.notify.error(err?.error?.error || 'Failed to remove attachment'),
+        });
+      });
   }
 }

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 @Component({
   selector: 'app-machines',
@@ -92,6 +93,7 @@ import { NotificationService } from '../../core/services/notification.service';
 export class MachinesComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   machines = signal<any[]>([]);
   showModal = signal(false);
@@ -131,13 +133,22 @@ export class MachinesComponent implements OnInit {
   }
 
   remove(id: number): void {
-    if (!confirm('Delete this machine?')) return;
-    this.api.delete(`machines/${id}`).subscribe({
-      next: () => {
-        this.notify.success('Machine deleted');
-        this.load();
-      },
-      error: (err) => this.notify.error(err.error?.error || 'Failed to delete'),
-    });
+    this.dialogs
+      .confirm({
+        title: 'Delete Machine?',
+        message: 'Are you sure you want to permanently remove this machine from the Machines Master?',
+        tone: 'danger',
+        confirmText: 'Delete',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.api.delete(`machines/${id}`).subscribe({
+          next: () => {
+            this.notify.success('Machine deleted');
+            this.load();
+          },
+          error: (err) => this.notify.error(err.error?.error || 'Failed to delete'),
+        });
+      });
   }
 }

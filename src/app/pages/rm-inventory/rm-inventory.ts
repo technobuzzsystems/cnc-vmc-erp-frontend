@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 @Component({
   selector: 'app-rm-inventory',
@@ -60,7 +61,7 @@ import { NotificationService } from '../../core/services/notification.service';
       <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
         <input
           [(ngModel)]="search"
-          (ngModelChange)="load()"
+          (ngModelChange)="onSearchChange()"
           placeholder="Search material name, grade (EN24, SS304), heat number, MTC..."
           class="flex-1 min-w-[240px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm"
         />
@@ -425,6 +426,7 @@ import { NotificationService } from '../../core/services/notification.service';
 export class RmInventoryComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
   private readonly route = inject(ActivatedRoute);
 
   stocks = signal<any[]>([]);
@@ -484,12 +486,20 @@ export class RmInventoryComponent implements OnInit {
     });
   }
 
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  onSearchChange(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.load(), 300);
+  }
+
   load(): void {
     const params: any = {};
     if (this.search.trim()) params.search = this.search.trim();
     if (this.statusFilter) params.status = this.statusFilter;
     this.api.get<any>('rm-inventory', params).subscribe({
       next: (res) => this.stocks.set(res.data || []),
+      error: (err) => this.notify.error(err?.error?.error || 'Failed to load Raw Material stock'),
     });
   }
 
@@ -586,14 +596,23 @@ export class RmInventoryComponent implements OnInit {
   }
 
   deleteLot(item: any): void {
-    if (!confirm(`Delete Raw Material lot ${item.grade} (${item.heat_number})?`)) return;
-    this.api.delete<any>(`rm-inventory/${item.id}`).subscribe({
-      next: () => {
-        this.notify.success('Raw material stock lot removed');
-        this.load();
-      },
-      error: (err) => this.notify.error(err.error?.error || 'Failed to delete stock lot'),
-    });
+    this.dialogs
+      .confirm({
+        title: 'Delete Raw Material Lot?',
+        message: `Are you sure you want to delete Raw Material lot ${item.grade} (${item.heat_number})?`,
+        tone: 'danger',
+        confirmText: 'Delete Lot',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.api.delete<any>(`rm-inventory/${item.id}`).subscribe({
+          next: () => {
+            this.notify.success('Raw material stock lot removed');
+            this.load();
+          },
+          error: (err) => this.notify.error(err.error?.error || 'Failed to delete stock lot'),
+        });
+      });
   }
 
   viewLedger(id: number): void {

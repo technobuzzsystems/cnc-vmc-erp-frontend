@@ -202,9 +202,9 @@ export class ConfirmDialogComponent {
 
   private defaultIcon(): string {
     if (this.kind === 'prompt') return 'edit_note';
-    if (this.kind === 'alert') return 'info';
     if (this.tone === 'danger') return 'error';
     if (this.tone === 'warning') return 'warning';
+    if (this.kind === 'alert') return this.tone === 'success' ? 'check_circle' : 'info';
     if (this.tone === 'primary') return 'help';
     return 'play_circle';
   }

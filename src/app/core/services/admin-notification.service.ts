@@ -28,7 +28,11 @@ export class AdminNotificationService {
   readonly unreadCount = signal(0);
   readonly loading = signal(false);
 
+  private inFlight = false;
+
   load(): void {
+    if (this.inFlight) return;
+    this.inFlight = true;
     this.api.get<AdminNotificationResponse>('admin-notifications?limit=50').subscribe({
       next: (res) => {
         const list = res.notifications || [];
@@ -39,16 +43,19 @@ export class AdminNotificationService {
           this.notifications.set(list.map((n) => ({ ...n, is_read: true })));
           this.unreadCount.set(0);
           this.loading.set(false);
+          this.inFlight = false;
           return;
         }
 
         this.notifications.set(list);
         this.unreadCount.set(unread);
         this.loading.set(false);
+        this.inFlight = false;
       },
       error: (err) => {
         console.error('Failed to load admin notifications', err);
         this.loading.set(false);
+        this.inFlight = false;
       },
     });
   }
@@ -56,7 +63,10 @@ export class AdminNotificationService {
   startPolling(): void {
     this.load();
     if (this.pollTimer) return;
-    this.pollTimer = setInterval(() => this.load(), 15000);
+    this.pollTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.load();
+    }, 45000);
   }
 
   stopPolling(): void {

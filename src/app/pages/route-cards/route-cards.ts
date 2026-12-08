@@ -44,7 +44,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
       <!-- Search Bar -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3">
-        <input [(ngModel)]="search" (ngModelChange)="load()" placeholder="Search Job Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-[240px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
+        <input [(ngModel)]="search" (ngModelChange)="onSearchChange()" placeholder="Search Job Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-[240px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
         <select [(ngModel)]="statusFilter" (ngModelChange)="load()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm">
           <option value="">All Statuses</option>
           <option value="ACTIVE">ACTIVE</option>
@@ -676,6 +676,13 @@ export class RouteCardsComponent implements OnInit {
     this.load();
   }
 
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  onSearchChange(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.load(), 300);
+  }
+
   load(): void {
     const params: any = {};
     if (this.selectedStage) params.stage = this.selectedStage;
@@ -683,6 +690,7 @@ export class RouteCardsComponent implements OnInit {
     if (this.search.trim()) params.search = this.search.trim();
     this.api.get<any>('route-cards', params).subscribe({
       next: (res) => this.routeCards.set(res.data || []),
+      error: (err) => this.notify.error(err?.error?.error || 'Failed to load Job Cards'),
     });
   }
 
@@ -732,8 +740,9 @@ export class RouteCardsComponent implements OnInit {
             error: (err) => {
               if (String(err.error?.error || '').toLowerCase().includes('stock')) {
                 this.showStockPopup.set(true);
+              } else {
+                this.notify.error(err.error?.error || 'Failed to create Job Card');
               }
-              this.notify.error(err.error?.error || 'Failed to create Job Card');
             },
           });
         },

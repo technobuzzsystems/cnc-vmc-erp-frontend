@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
 
 @Component({
@@ -15,7 +16,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-slate-900">Stage 1: Quotations &amp; Cost Estimation</h1>
-          <p class="text-sm text-slate-500 mt-1">Create quotes, estimate RM + Heat Treat (Optional) + Rusting (Optional) + CNC/VMC + Coating (Optional), download PDF &amp; convert to Job Card</p>
+          <p class="text-sm text-slate-500 mt-1">Step 1: Create Quote → Step 2: Select Job Card Process Flow → Step 3: Cost Sheet (Selected Processes Only)</p>
         </div>
         <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
           + New Quotation
@@ -45,6 +46,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                 <th class="px-4 py-3">Quote No</th>
                 <th class="px-4 py-3">Customer</th>
                 <th class="px-4 py-3">Part / Material</th>
+                <th class="px-4 py-3">Process Flow</th>
                 <th class="px-4 py-3">Qty</th>
                 <th class="px-4 py-3">Quoted Price</th>
                 <th class="px-4 py-3">Status</th>
@@ -54,7 +56,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
             <tbody class="divide-y divide-slate-100">
               @for (inq of inquiries(); track inq.id) {
                 <tr class="hover:bg-slate-50/70">
-                  <td class="px-4 py-3 font-bold text-slate-900">
+                  <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
                     {{ inq.inquiry_code }}
                     <span class="text-[11px] font-medium text-slate-400">Rev {{ inq.revision_no || 1 }}</span>
                   </td>
@@ -66,8 +68,25 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     <div class="font-semibold text-slate-800">{{ inq.part_name || '—' }}</div>
                     <div class="text-xs text-slate-500">{{ inq.part_number || '' }} {{ inq.material_grade ? '• ' + inq.material_grade : '' }}</div>
                   </td>
+                  <td class="px-4 py-3">
+                    @if (inq.process_flow; as pf) {
+                      <div class="flex flex-wrap gap-1 text-[10px] font-bold max-w-[200px]">
+                        @for (key of orderedSelectedFlowKeys(pf); track key) {
+                          <span class="px-1.5 py-0.5 rounded" [ngClass]="flowBadgeClass(key)">
+                            {{ processLabel(key) }}
+                          </span>
+                        }
+                      </div>
+                    } @else if (inq.status === 'Converted') {
+                      <span class="text-xs text-slate-400">—</span>
+                    } @else {
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                        Flow Not Set
+                      </span>
+                    }
+                  </td>
                   <td class="px-4 py-3 font-semibold">{{ inq.quantity }}</td>
-                  <td class="px-4 py-3 font-bold text-emerald-700">
+                  <td class="px-4 py-3 font-bold text-emerald-700 whitespace-nowrap">
                     {{ inq.latest_estimation ? ('₹' + (inq.latest_estimation.quoted_price | number: '1.0-2')) : 'Not Estimated' }}
                   </td>
                   <td class="px-4 py-3">
@@ -75,33 +94,40 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   </td>
                   <td class="px-4 py-3 text-right">
                     <div class="flex items-center justify-end gap-1.5 flex-wrap">
-                      <button (click)="openEstimateModal(inq)" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 cursor-pointer">
+                      @if (inq.status !== 'Converted') {
+                        <button
+                          (click)="openFlowModal(inq)"
+                          [ngClass]="inq.process_flow ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-amber-500 text-white hover:bg-amber-600'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          {{ inq.process_flow ? 'Flow ✓' : 'Select Flow' }}
+                        </button>
+                      }
+                      <button (click)="openEstimateModal(inq)" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 cursor-pointer whitespace-nowrap">
                         Cost Sheet
                       </button>
                       <button (click)="openPdf(inq.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">
                         PDF
                       </button>
-                      @if (inq.status !== 'Converted') {
-                        <button (click)="openConvertModal(inq)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer">
-                          Convert → Job Card
-                        </button>
-                      }
                     </div>
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">No quotations found.</td></tr>
+                <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">No quotations found.</td></tr>
               }
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Create Quotation Modal -->
+      <!-- Step 1: Create Quotation Modal -->
       @if (showCreateModal()) {
         <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-            <h2 class="text-lg font-bold text-slate-900">New Quotation / Inquiry</h2>
+            <div>
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Step 1 of 3</span>
+              <h2 class="text-lg font-bold text-slate-900">New Quotation / Inquiry</h2>
+            </div>
             <div class="grid grid-cols-2 gap-3 text-sm">
               <div class="col-span-2">
                 <label class="block text-xs font-bold text-slate-600 mb-1">Existing Customer (Optional)</label>
@@ -124,36 +150,233 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               <textarea [(ngModel)]="createForm.notes" rows="2" placeholder="Notes / Specifications" class="col-span-2 px-3 py-2 border rounded-xl"></textarea>
             </div>
             <div class="flex justify-end gap-2 pt-2">
-              <button (click)="showCreateModal.set(false)" class="px-4 py-2 rounded-xl border text-sm font-semibold">Cancel</button>
-              <button (click)="saveInquiry()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Create Quote</button>
+              <button (click)="showCreateModal.set(false)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
+              <button (click)="saveInquiry()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">Create Quote → Select Flow</button>
             </div>
           </div>
         </div>
       }
 
-      <!-- CNC/VMC Cost Estimation Modal -->
+      <!-- Step 2: Select Job Card Process Flow Modal -->
+      @if (flowTarget(); as target) {
+        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div>
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Step 2 of 3 • Process Flow Setup</span>
+              <h2 class="text-lg font-bold text-slate-900">Select Job Card Process Flow — {{ target.inquiry_code }}</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Select which processes are required for <strong>{{ target.part_name || target.inquiry_code }}</strong>. Your Cost Sheet will show only the selected processes.
+              </p>
+            </div>
+
+            <div class="space-y-3 border-t pt-3">
+              <p class="text-xs font-bold uppercase text-slate-500">Optional Processes (Check only if required for this job)</p>
+
+              <!-- 1. Heat Treatment -->
+              <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="flowForm.heat_treatment_required" />
+                  Heat Treatment Required?
+                </label>
+                @if (flowForm.heat_treatment_required) {
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <select [(ngModel)]="flowForm.heat_treatment_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="IN_HOUSE">Mode: In-House</option>
+                      <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                    </select>
+                    @if (flowForm.heat_treatment_mode === 'VENDOR') {
+                      <select [(ngModel)]="flowForm.heat_treatment_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                        <option value="">Select HT Vendor</option>
+                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                      </select>
+                    } @else {
+                      <input [(ngModel)]="flowForm.heat_treatment_department" placeholder="In-House Furnace / Dept" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- 2. Rusting -->
+              <div class="p-3 rounded-xl border border-orange-200 bg-orange-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="flowForm.rusting_required" />
+                  Rusting Required?
+                </label>
+                @if (flowForm.rusting_required) {
+                  <div class="grid grid-cols-3 gap-2 text-xs">
+                    <select [(ngModel)]="flowForm.rusting_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="Anti-Rust Oil Dip">Anti-Rust Oil Dip</option>
+                      <option value="De-Rusting / Pickling">De-Rusting / Pickling</option>
+                      <option value="Rust Preventive Treatment">Rust Preventive</option>
+                      <option value="Passivation">Passivation</option>
+                      <option value="Shot Blasting / Rust Removal">Shot Blasting</option>
+                    </select>
+                    <select [(ngModel)]="flowForm.rusting_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="IN_HOUSE">In-House</option>
+                      <option value="VENDOR">Outsourced (Vendor)</option>
+                    </select>
+                    @if (flowForm.rusting_mode === 'VENDOR') {
+                      <select [(ngModel)]="flowForm.rusting_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                        <option value="">Select Vendor</option>
+                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                      </select>
+                    } @else {
+                      <input [(ngModel)]="flowForm.rusting_department" placeholder="In-House Bay" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- 3. CNC -->
+              <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="flowForm.cnc_required" />
+                  CNC Required?
+                </label>
+              </div>
+
+              <!-- 4. VMC -->
+              <div class="p-3 rounded-xl border border-violet-200 bg-violet-50/40">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="flowForm.vmc_required" />
+                  VMC Required?
+                </label>
+              </div>
+
+              <!-- 5. Coating -->
+              <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
+                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="flowForm.coating_required" />
+                  Coating Required?
+                </label>
+                @if (flowForm.coating_required) {
+                  <div class="grid grid-cols-3 gap-2 text-xs">
+                    <select [(ngModel)]="flowForm.coating_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="Black Oxide">Black Oxide</option>
+                      <option value="Zinc Plating">Zinc Plating</option>
+                      <option value="Hard Chrome">Hard Chrome</option>
+                      <option value="Nickel Plating">Nickel Plating</option>
+                      <option value="Anodizing">Anodizing</option>
+                      <option value="Powder Coating">Powder Coating</option>
+                      <option value="Phosphating">Phosphating</option>
+                    </select>
+                    <select [(ngModel)]="flowForm.coating_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                      <option value="VENDOR">Outsourced (Vendor)</option>
+                      <option value="IN_HOUSE">In-House</option>
+                    </select>
+                    @if (flowForm.coating_mode === 'VENDOR') {
+                      <select [(ngModel)]="flowForm.coating_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                        <option value="">Select Vendor</option>
+                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                      </select>
+                    } @else {
+                      <input [(ngModel)]="flowForm.coating_department" placeholder="In-House Shop" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Process Order -->
+            <div class="space-y-2 border-t pt-3">
+              <p class="text-xs font-bold uppercase text-slate-500">Process Order</p>
+              <p class="text-[11px] text-slate-500">Quote, raw material, final inspection, marking, and dispatch stay fixed. Selected steps run after raw material in the order below.</p>
+              @for (key of flowForm.process_sequence; track key; let i = $index) {
+                <div
+                  class="flex items-center justify-between px-3 py-1.5 rounded-lg border text-xs"
+                  [ngClass]="isFlowKeySelected(flowForm, key) ? 'border-slate-200 bg-slate-50' : 'border-dashed border-slate-200 bg-slate-50/40 opacity-55'"
+                >
+                  <span class="font-semibold text-slate-700">
+                    {{ i + 1 }}. {{ processLabel(key) }}
+                    @if (!isFlowKeySelected(flowForm, key)) {
+                      <span class="ml-1 text-[10px] font-bold text-slate-400">(Skipped)</span>
+                    }
+                  </span>
+                  <span class="flex gap-1">
+                    <button type="button" (click)="moveFlowProcess(i, -1)" [disabled]="i === 0" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Up</button>
+                    <button type="button" (click)="moveFlowProcess(i, 1)" [disabled]="i === flowForm.process_sequence.length - 1" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Down</button>
+                  </span>
+                </div>
+              }
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t">
+              <button (click)="flowTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
+              <button (click)="saveFlow(false)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold cursor-pointer">Save Flow</button>
+              <button (click)="saveFlow(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer">Save Flow &amp; Open Cost Sheet →</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Step 3: CNC/VMC Cost Estimation Modal (Shows ONLY Selected Process Fields!) -->
       @if (estimateTarget(); as target) {
+        @let flow = target.process_flow;
         <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <h2 class="text-lg font-bold text-slate-900">CNC &amp; VMC Cost Sheet — {{ target.inquiry_code }}</h2>
-            <p class="text-xs text-slate-500">Enter <strong>0</strong> for optional processes (Heat Treat, Rusting, Coating) if not required for this job.</p>
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Step 3 of 3 • Dynamic Cost Sheet</span>
+                <h2 class="text-lg font-bold text-slate-900">CNC &amp; VMC Cost Sheet — {{ target.inquiry_code }}</h2>
+              </div>
+              @if (target.status !== 'Converted') {
+                <button
+                  type="button"
+                  (click)="editFlowFromCostSheet(target)"
+                  class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  Edit Process Flow
+                </button>
+              }
+            </div>
+
+            <!-- Selected Process Flow Summary Strip -->
+            @if (flow) {
+              <div class="px-3.5 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="font-bold text-indigo-900 mr-1">Selected Flow:</span>
+                @for (key of orderedSelectedFlowKeys(flow); track key; let last = $last) {
+                  <span class="px-2 py-0.5 rounded-md font-bold" [ngClass]="flowBadgeClass(key)">{{ processLabel(key) }}</span>
+                  @if (!last) {
+                    <span class="text-slate-400 font-bold">→</span>
+                  }
+                }
+              </div>
+            }
+
+            <p class="text-xs text-slate-500">Showing only the processes selected in your saved Job Card Process Flow.</p>
+
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+              <!-- Core Always-Visible Fields -->
               <div><label class="text-xs font-bold text-slate-500">Quantity</label><input type="number" [(ngModel)]="estForm.quantity" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">RM Weight (kg)</label><input type="number" [(ngModel)]="estForm.rm_weight_kg" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">RM Rate (₹/kg)</label><input type="number" [(ngModel)]="estForm.rm_rate_per_kg" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-amber-700">Heat Treat (₹, Optional)</label><input type="number" [(ngModel)]="estForm.heat_treatment_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-orange-700">Rusting (₹, Optional)</label><input type="number" [(ngModel)]="estForm.rusting_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-emerald-700">Coating (₹, Optional)</label><input type="number" [(ngModel)]="estForm.coating_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">CNC Hrs</label><input type="number" [(ngModel)]="estForm.cnc_hours" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">CNC ₹/hr</label><input type="number" [(ngModel)]="estForm.cnc_rate" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">VMC Hrs</label><input type="number" [(ngModel)]="estForm.vmc_hours" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">VMC ₹/hr</label><input type="number" [(ngModel)]="estForm.vmc_rate" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+
+              <!-- Selected Optional Processes Only -->
+              @if (flow?.heat_treatment_required) {
+                <div><label class="text-xs font-bold text-amber-700">Heat Treat (₹)</label><input type="number" [(ngModel)]="estForm.heat_treatment_cost" class="w-full px-3 py-2 border border-amber-300 rounded-xl mt-1" /></div>
+              }
+              @if (flow?.rusting_required) {
+                <div><label class="text-xs font-bold text-orange-700">Rusting (₹)</label><input type="number" [(ngModel)]="estForm.rusting_cost" class="w-full px-3 py-2 border border-orange-300 rounded-xl mt-1" /></div>
+              }
+              @if (flow?.coating_required) {
+                <div><label class="text-xs font-bold text-emerald-700">Coating (₹)</label><input type="number" [(ngModel)]="estForm.coating_cost" class="w-full px-3 py-2 border border-emerald-300 rounded-xl mt-1" /></div>
+              }
+              @if (flow?.cnc_required !== false) {
+                <div><label class="text-xs font-bold text-indigo-700">CNC Hrs</label><input type="number" [(ngModel)]="estForm.cnc_hours" class="w-full px-3 py-2 border border-indigo-200 rounded-xl mt-1" /></div>
+                <div><label class="text-xs font-bold text-indigo-700">CNC ₹/hr</label><input type="number" [(ngModel)]="estForm.cnc_rate" class="w-full px-3 py-2 border border-indigo-200 rounded-xl mt-1" /></div>
+              }
+              @if (flow?.vmc_required !== false) {
+                <div><label class="text-xs font-bold text-violet-700">VMC Hrs</label><input type="number" [(ngModel)]="estForm.vmc_hours" class="w-full px-3 py-2 border border-violet-200 rounded-xl mt-1" /></div>
+                <div><label class="text-xs font-bold text-violet-700">VMC ₹/hr</label><input type="number" [(ngModel)]="estForm.vmc_rate" class="w-full px-3 py-2 border border-violet-200 rounded-xl mt-1" /></div>
+              }
+
+              <!-- Core Finishing & Margin Fields -->
               <div><label class="text-xs font-bold text-slate-500">Marking Cost (₹)</label><input type="number" [(ngModel)]="estForm.marking_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
               <div><label class="text-xs font-bold text-slate-500">Profit Margin (%)</label><input type="number" [(ngModel)]="estForm.profit_margin_pct" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
             </div>
             <div class="flex justify-end gap-2 pt-2">
-              <button (click)="estimateTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold">Cancel</button>
-              <button (click)="saveEstimation()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">Calculate &amp; Save</button>
+              <button (click)="estimateTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
+              <button (click)="saveEstimation()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer">Calculate &amp; Save</button>
             </div>
           </div>
         </div>
@@ -437,6 +660,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 export class InquiriesComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
 
   inquiries = signal<any[]>([]);
@@ -446,6 +670,7 @@ export class InquiriesComponent implements OnInit {
   statusFilter = '';
 
   showCreateModal = signal(false);
+  flowTarget = signal<any>(null);
   estimateTarget = signal<any>(null);
   convertTarget = signal<any>(null);
 
@@ -467,32 +692,108 @@ export class InquiriesComponent implements OnInit {
   };
 
   createForm: any = { customer_id: '', company_name: '', mobile: '', email: '', part_name: '', part_number: '', material_grade: '', quantity: 10, notes: '' };
+  flowForm: any = this.defaultFlowForm();
   estForm: any = { quantity: 10, rm_weight_kg: 20, rm_rate_per_kg: 145, heat_treatment_cost: 0, rusting_cost: 0, cnc_hours: 4, cnc_rate: 850, vmc_hours: 4, vmc_rate: 1200, coating_cost: 0, marking_cost: 500, profit_margin_pct: 20 };
   convertForm: any = {
     customer_po_no: '',
     due_date: '',
     priority: 'Normal',
-    heat_treatment_required: true,
-    heat_treatment_mode: 'IN_HOUSE',
-    heat_treatment_vendor_id: '',
-    heat_treatment_department: '',
-    rusting_required: false,
-    rusting_type: 'Anti-Rust Oil Dip',
-    rusting_mode: 'IN_HOUSE',
-    rusting_vendor_id: '',
-    rusting_department: '',
-    cnc_required: true,
-    vmc_required: true,
-    coating_required: true,
-    coating_type: 'Black Oxide',
-    coating_mode: 'VENDOR',
-    coating_vendor_id: '',
-    coating_department: '',
-    process_sequence: [...PROCESS_STAGE_KEYS],
+    ...this.defaultFlowForm(),
   };
+
+  private defaultFlowForm(saved?: any, est?: any): any {
+    const seq = Array.isArray(saved?.process_sequence) && saved.process_sequence.length
+      ? [...saved.process_sequence]
+      : [...PROCESS_STAGE_KEYS];
+    for (const k of PROCESS_STAGE_KEYS) {
+      if (!seq.includes(k)) seq.push(k);
+    }
+    return {
+      heat_treatment_required:
+        saved?.heat_treatment_required !== undefined
+          ? Boolean(saved.heat_treatment_required)
+          : Number(est?.heat_treatment_cost || 0) > 0,
+      heat_treatment_mode: saved?.heat_treatment_mode || 'IN_HOUSE',
+      heat_treatment_vendor_id: saved?.heat_treatment_vendor_id || '',
+      heat_treatment_department: saved?.heat_treatment_department || '',
+      rusting_required:
+        saved?.rusting_required !== undefined
+          ? Boolean(saved.rusting_required)
+          : Number(est?.rusting_cost || 0) > 0,
+      rusting_type: saved?.rusting_type || 'Anti-Rust Oil Dip',
+      rusting_mode: saved?.rusting_mode || 'IN_HOUSE',
+      rusting_vendor_id: saved?.rusting_vendor_id || '',
+      rusting_department: saved?.rusting_department || '',
+      cnc_required:
+        saved?.cnc_required !== undefined
+          ? Boolean(saved.cnc_required)
+          : est
+            ? Number(est.cnc_hours || 0) > 0 || Number(est.cnc_cost || 0) > 0 || !(Number(est.vmc_hours || 0) > 0 || Number(est.vmc_cost || 0) > 0)
+            : true,
+      vmc_required:
+        saved?.vmc_required !== undefined
+          ? Boolean(saved.vmc_required)
+          : est
+            ? Number(est.vmc_hours || 0) > 0 || Number(est.vmc_cost || 0) > 0 || !(Number(est.cnc_hours || 0) > 0 || Number(est.cnc_cost || 0) > 0)
+            : true,
+      coating_required:
+        saved?.coating_required !== undefined
+          ? Boolean(saved.coating_required)
+          : Number(est?.coating_cost || 0) > 0,
+      coating_type: saved?.coating_type && saved.coating_type !== 'None' ? saved.coating_type : 'Black Oxide',
+      coating_mode: saved?.coating_mode || 'VENDOR',
+      coating_vendor_id: saved?.coating_vendor_id || '',
+      coating_department: saved?.coating_department || '',
+      process_sequence: seq,
+    };
+  }
 
   processLabel(key: string): string {
     return ROUTE_CARD_STAGES.find((stage) => stage.key === key)?.shortLabel || key;
+  }
+
+  isFlowKeySelected(flow: any, key: string): boolean {
+    if (!flow) return false;
+    if (key === 'HEAT_TREATMENT') return Boolean(flow.heat_treatment_required);
+    if (key === 'RUSTING') return Boolean(flow.rusting_required);
+    if (key === 'CNC_QC') return flow.cnc_required !== false;
+    if (key === 'VMC_QC') return flow.vmc_required !== false;
+    if (key === 'COATING') return Boolean(flow.coating_required);
+    return false;
+  }
+
+  orderedSelectedFlowKeys(flow: any): string[] {
+    if (!flow) return [];
+    const seq: string[] = Array.isArray(flow.process_sequence) && flow.process_sequence.length
+      ? flow.process_sequence
+      : [...PROCESS_STAGE_KEYS];
+    return seq.filter((key) => this.isFlowKeySelected(flow, key));
+  }
+
+  flowBadgeClass(key: string): string {
+    switch (key) {
+      case 'HEAT_TREATMENT':
+        return 'bg-amber-100 text-amber-800';
+      case 'RUSTING':
+        return 'bg-orange-100 text-orange-800';
+      case 'CNC_QC':
+        return 'bg-indigo-100 text-indigo-800';
+      case 'VMC_QC':
+        return 'bg-violet-100 text-violet-800';
+      case 'COATING':
+        return 'bg-emerald-100 text-emerald-800';
+      default:
+        return 'bg-slate-100 text-slate-700';
+    }
+  }
+
+  moveFlowProcess(index: number, delta: number): void {
+    const next = index + delta;
+    const list = [...this.flowForm.process_sequence];
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
+    this.flowForm.process_sequence = list;
   }
 
   moveProcess(index: number, delta: number): void {
@@ -532,29 +833,90 @@ export class InquiriesComponent implements OnInit {
     const payload = { ...this.createForm };
     if (!payload.customer_id) delete payload.customer_id;
     this.api.post<any>('inquiries', payload).subscribe({
-      next: () => {
-        this.notify.success('Quotation created');
+      next: (created) => {
+        this.notify.success('Quotation created! Now select the Job Card Process Flow.');
         this.showCreateModal.set(false);
         this.loadInquiries();
+        if (created?.id) {
+          this.openFlowModal(created);
+        }
       },
       error: (err) => this.notify.error(err.error?.error || 'Failed to create quotation'),
     });
   }
 
+  openFlowModal(inq: any): void {
+    this.flowForm = this.defaultFlowForm(inq.process_flow, inq.latest_estimation);
+    this.flowTarget.set(inq);
+  }
+
+  saveFlow(openCostSheetAfter: boolean): void {
+    const target = this.flowTarget();
+    if (!target) return;
+    if (!this.flowForm.cnc_required && !this.flowForm.vmc_required) {
+      this.notify.error('Please select at least one of CNC or VMC in the Job Card Process Flow.');
+      return;
+    }
+
+    const payload = { ...this.flowForm };
+    if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
+    if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
+    if (!payload.coating_vendor_id) delete payload.coating_vendor_id;
+
+    this.api.patch<any>(`inquiries/${target.id}/process-flow`, payload).subscribe({
+      next: (res) => {
+        const updated = res?.inquiry || { ...target, process_flow: payload };
+        this.notify.success(`Process Flow saved for ${updated.inquiry_code}`);
+        this.flowTarget.set(null);
+        this.inquiries.update((list) =>
+          list.map((item) => (item.id === updated.id ? updated : item))
+        );
+        if (openCostSheetAfter) {
+          this.openEstimateModal(updated);
+        }
+      },
+      error: (err) => this.notify.error(err.error?.error || 'Failed to save process flow'),
+    });
+  }
+
+  editFlowFromCostSheet(target: any): void {
+    this.estimateTarget.set(null);
+    this.openFlowModal(target);
+  }
+
   openEstimateModal(inq: any): void {
+    if (!inq.process_flow) {
+      this.dialogs
+        .confirm({
+          title: 'Select Process Flow First',
+          message: `Please select and save the Job Card Process Flow for ${inq.inquiry_code} first before opening the Cost Sheet.`,
+          tone: 'warning',
+          confirmText: 'Select Process Flow',
+          cancelText: 'Cancel',
+        })
+        .subscribe((proceed) => {
+          if (proceed) {
+            this.openFlowModal(inq);
+          }
+        });
+      return;
+    }
+
+    const flow = inq.process_flow;
+    const est = inq.latest_estimation;
     this.estForm = {
       quantity: inq.quantity || 10,
-      rm_weight_kg: inq.latest_estimation?.rm_weight_kg || 20,
-      rm_rate_per_kg: inq.latest_estimation?.rm_rate_per_kg || 145,
-      heat_treatment_cost: inq.latest_estimation?.heat_treatment_cost ?? 2000,
-      rusting_cost: inq.latest_estimation?.rusting_cost ?? 0,
-      cnc_hours: inq.latest_estimation?.cnc_hours || 4,
-      cnc_rate: inq.latest_estimation?.cnc_rate || 850,
-      vmc_hours: inq.latest_estimation?.vmc_hours || 4,
-      vmc_rate: inq.latest_estimation?.vmc_rate || 1200,
-      coating_cost: inq.latest_estimation?.coating_cost ?? 1500,
-      marking_cost: inq.latest_estimation?.marking_cost || 500,
-      profit_margin_pct: inq.latest_estimation?.profit_margin_pct || 20,
+      rm_weight_kg: est?.rm_weight_kg ?? 20,
+      rm_rate_per_kg: est?.rm_rate_per_kg ?? 145,
+      heat_treatment_cost: flow.heat_treatment_required ? (est?.heat_treatment_cost ?? 2000) : 0,
+      rusting_cost: flow.rusting_required ? (est?.rusting_cost ?? 1000) : 0,
+      cnc_hours: flow.cnc_required !== false ? (est?.cnc_hours || 4) : 0,
+      cnc_rate: flow.cnc_required !== false ? (est?.cnc_rate || 850) : 0,
+      vmc_hours: flow.vmc_required !== false ? (est?.vmc_hours || 4) : 0,
+      vmc_rate: flow.vmc_required !== false ? (est?.vmc_rate || 1200) : 0,
+      coating_cost: flow.coating_required ? (est?.coating_cost ?? 1500) : 0,
+      marking_cost: est?.marking_cost ?? 500,
+      profit_margin_pct: est?.profit_margin_pct ?? 20,
     };
     this.estimateTarget.set(inq);
   }
@@ -562,7 +924,19 @@ export class InquiriesComponent implements OnInit {
   saveEstimation(): void {
     const target = this.estimateTarget();
     if (!target) return;
-    this.api.post<any>('inquiries/estimations', { ...this.estForm, inquiry_id: target.id }).subscribe({
+    const flow = target.process_flow || {};
+    const payload = {
+      ...this.estForm,
+      inquiry_id: target.id,
+      heat_treatment_cost: flow.heat_treatment_required ? Number(this.estForm.heat_treatment_cost || 0) : 0,
+      rusting_cost: flow.rusting_required ? Number(this.estForm.rusting_cost || 0) : 0,
+      cnc_hours: flow.cnc_required !== false ? Number(this.estForm.cnc_hours || 0) : 0,
+      cnc_rate: flow.cnc_required !== false ? Number(this.estForm.cnc_rate || 0) : 0,
+      vmc_hours: flow.vmc_required !== false ? Number(this.estForm.vmc_hours || 0) : 0,
+      vmc_rate: flow.vmc_required !== false ? Number(this.estForm.vmc_rate || 0) : 0,
+      coating_cost: flow.coating_required ? Number(this.estForm.coating_cost || 0) : 0,
+    };
+    this.api.post<any>('inquiries/estimations', payload).subscribe({
       next: () => {
         this.notify.success('CNC/VMC Cost Sheet saved');
         this.estimateTarget.set(null);
@@ -573,28 +947,11 @@ export class InquiriesComponent implements OnInit {
   }
 
   openConvertModal(inq: any): void {
-    const est = inq.latest_estimation || {};
     this.convertForm = {
       customer_po_no: '',
       due_date: '',
       priority: 'Normal',
-      heat_treatment_required: Number(est.heat_treatment_cost || 0) > 0,
-      heat_treatment_mode: 'IN_HOUSE',
-      heat_treatment_vendor_id: '',
-      heat_treatment_department: '',
-      rusting_required: Number(est.rusting_cost || 0) > 0,
-      rusting_type: 'Anti-Rust Oil Dip',
-      rusting_mode: 'IN_HOUSE',
-      rusting_vendor_id: '',
-      rusting_department: '',
-      cnc_required: Number(est.cnc_hours || 0) > 0 || Number(est.cnc_cost || 0) > 0 || !(Number(est.vmc_hours || 0) > 0 || Number(est.vmc_cost || 0) > 0),
-      vmc_required: Number(est.vmc_hours || 0) > 0 || Number(est.vmc_cost || 0) > 0 || !(Number(est.cnc_hours || 0) > 0 || Number(est.cnc_cost || 0) > 0),
-      coating_required: Number(est.coating_cost || 0) > 0,
-      coating_type: 'Black Oxide',
-      coating_mode: 'VENDOR',
-      coating_vendor_id: '',
-      coating_department: '',
-      process_sequence: [...PROCESS_STAGE_KEYS],
+      ...this.defaultFlowForm(inq.process_flow, inq.latest_estimation),
     };
     this.convertTarget.set(inq);
     this.showStockPopup.set(false);

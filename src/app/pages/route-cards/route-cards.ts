@@ -811,22 +811,36 @@ export class RouteCardsComponent implements OnInit {
       });
   }
 
+  private formatDateTime(val: any): string {
+    if (!val) return '—';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return String(val);
+    return d.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    });
+  }
+
   private getOpDurationSeconds(op: any): number {
     if (!op) return 0;
     if (op.status === 'IN_PROGRESS' && op.started_at) {
       return Math.max(0, Math.floor((Date.now() - new Date(op.started_at).getTime()) / 1000));
     }
-    const mins = Number(op.run_time_mins || 0);
-    if (mins > 0) return Math.round(mins * 60);
     if (op.started_at && op.ended_at) {
       return Math.max(0, Math.floor((new Date(op.ended_at).getTime() - new Date(op.started_at).getTime()) / 1000));
     }
-    return 0;
+    const mins = Number(op.run_time_mins || 0);
+    return mins > 0 ? Math.round(mins * 60) : 0;
   }
 
   private formatSimpleDuration(totalSeconds: number): string {
     const sec = Math.max(0, Math.round(Number(totalSeconds) || 0));
-    if (sec === 0) return '0m';
+    if (sec === 0) return '0s';
     if (sec < 60) return `${sec}s`;
     const hrs = Math.floor(sec / 3600);
     const mins = Math.floor((sec % 3600) / 60);
@@ -835,6 +849,39 @@ export class RouteCardsComponent implements OnInit {
       return remSec > 0 ? `${hrs}h ${mins}m ${remSec}s` : `${hrs}h ${mins}m`;
     }
     return remSec > 0 ? `${mins}m ${remSec}s` : `${mins}m`;
+  }
+
+  private getStageStartEnd(logs: any[], fallbackStart: any, fallbackEnd: any, isRunning: boolean) {
+    let startTs: number | null = null;
+    let endTs: number | null = null;
+    let anyRunning = isRunning;
+
+    for (const op of logs) {
+      if (op.started_at) {
+        const t = new Date(op.started_at).getTime();
+        if (!Number.isNaN(t) && (startTs === null || t < startTs)) startTs = t;
+      }
+      if (op.status === 'IN_PROGRESS') {
+        anyRunning = true;
+      } else if (op.ended_at) {
+        const t = new Date(op.ended_at).getTime();
+        if (!Number.isNaN(t) && (endTs === null || t > endTs)) endTs = t;
+      }
+    }
+
+    if (startTs === null && fallbackStart) {
+      const t = new Date(fallbackStart).getTime();
+      if (!Number.isNaN(t)) startTs = t;
+    }
+    if (!anyRunning && endTs === null && fallbackEnd) {
+      const t = new Date(fallbackEnd).getTime();
+      if (!Number.isNaN(t)) endTs = t;
+    }
+
+    return {
+      startTime: startTs !== null ? this.formatDateTime(new Date(startTs)) : '—',
+      endTime: anyRunning ? 'Running Now' : endTs !== null ? this.formatDateTime(new Date(endTs)) : '—',
+    };
   }
 
   getMachineTimeSummary(rc: any) {
@@ -846,12 +893,20 @@ export class RouteCardsComponent implements OnInit {
     const cncSeconds =
       cncLogs.length > 0
         ? cncLogs.reduce((sum, op) => sum + this.getOpDurationSeconds(op), 0)
-        : Math.round(Number(rc?.cnc_run_time_mins || 0) * 60);
+        : rc?.cnc_started_at && rc?.cnc_completed_at
+          ? Math.max(0, Math.floor((new Date(rc.cnc_completed_at).getTime() - new Date(rc.cnc_started_at).getTime()) / 1000))
+          : rc?.cnc_status === 'IN_PROGRESS' && rc?.cnc_started_at
+            ? Math.max(0, Math.floor((Date.now() - new Date(rc.cnc_started_at).getTime()) / 1000))
+            : Math.round(Number(rc?.cnc_run_time_mins || 0) * 60);
 
     const vmcSeconds =
       vmcLogs.length > 0
         ? vmcLogs.reduce((sum, op) => sum + this.getOpDurationSeconds(op), 0)
-        : Math.round(Number(rc?.vmc_run_time_mins || 0) * 60);
+        : rc?.vmc_started_at && rc?.vmc_completed_at
+          ? Math.max(0, Math.floor((new Date(rc.vmc_completed_at).getTime() - new Date(rc.vmc_started_at).getTime()) / 1000))
+          : rc?.vmc_status === 'IN_PROGRESS' && rc?.vmc_started_at
+            ? Math.max(0, Math.floor((Date.now() - new Date(rc.vmc_started_at).getTime()) / 1000))
+            : Math.round(Number(rc?.vmc_run_time_mins || 0) * 60);
 
     const roughSeconds =
       roughLogs.length > 0
@@ -874,8 +929,17 @@ export class RouteCardsComponent implements OnInit {
         ? 'Not Used'
         : vmcNames.join(', ') || rc?.vmcMachine?.name || 'Not Assigned Yet';
 
-    const cncRunning = cncLogs.some((l) => l.status === 'IN_PROGRESS');
-    const vmcRunning = vmcLogs.some((l) => l.status === 'IN_PROGRESS');
+    const cncRunning = cncLogs.some((l) => l.status === 'IN_PROGRESS') || rc?.cnc_status === 'IN_PROGRESS';
+    const vmcRunning = vmcLogs.some((l) => l.status === 'IN_PROGRESS') || rc?.vmc_status === 'IN_PROGRESS';
+
+    const cncSpan =
+      rc?.cnc_required === false
+        ? { startTime: '—', endTime: '—' }
+        : this.getStageStartEnd(cncLogs, rc?.cnc_started_at, rc?.cnc_completed_at, cncRunning);
+    const vmcSpan =
+      rc?.vmc_required === false
+        ? { startTime: '—', endTime: '—' }
+        : this.getStageStartEnd(vmcLogs, rc?.vmc_started_at, rc?.vmc_completed_at, vmcRunning);
 
     const totalSeconds = cncSeconds + vmcSeconds + roughSeconds;
 
@@ -886,22 +950,26 @@ export class RouteCardsComponent implements OnInit {
       totalSeconds,
       cncMachine,
       vmcMachine,
+      cncStartTime: cncSpan.startTime,
+      cncEndTime: cncSpan.endTime,
+      vmcStartTime: vmcSpan.startTime,
+      vmcEndTime: vmcSpan.endTime,
       cncFormatted:
         rc?.cnc_required === false
           ? 'Not Used'
           : cncSeconds > 0
           ? `${this.formatSimpleDuration(cncSeconds)}${cncRunning ? ' (Live)' : ''}`
-          : rc?.cnc_status === 'IN_PROGRESS'
+          : cncRunning
           ? 'Running'
-          : '0m',
+          : '0s',
       vmcFormatted:
         rc?.vmc_required === false
           ? 'Not Used'
           : vmcSeconds > 0
           ? `${this.formatSimpleDuration(vmcSeconds)}${vmcRunning ? ' (Live)' : ''}`
-          : rc?.vmc_status === 'IN_PROGRESS'
+          : vmcRunning
           ? 'Running'
-          : '0m',
+          : '0s',
       totalFormatted: this.formatSimpleDuration(totalSeconds),
       logs,
     };
@@ -928,7 +996,19 @@ export class RouteCardsComponent implements OnInit {
 
   exportSingleMachineTimeExcel(rc: any): void {
     const mt = this.getMachineTimeSummary(rc);
-    const machineMap = new Map<string, { process: string; machine: string; runs: number; seconds: number; status: string }>();
+    const machineMap = new Map<
+      string,
+      {
+        process: string;
+        machine: string;
+        runs: number;
+        seconds: number;
+        status: string;
+        startedAt: number | null;
+        endedAt: number | null;
+        isRunning: boolean;
+      }
+    >();
 
     for (const op of mt.logs) {
       const process = op.stage === 'CNC_QC' ? 'CNC' : op.stage === 'VMC_QC' ? 'VMC' : op.stage === 'ROUGHING' ? 'Roughing' : op.stage;
@@ -936,30 +1016,60 @@ export class RouteCardsComponent implements OnInit {
       const key = `${process}::${machine}`;
       const sec = this.getOpDurationSeconds(op);
       if (!machineMap.has(key)) {
-        machineMap.set(key, { process, machine, runs: 0, seconds: 0, status: op.status || 'COMPLETED' });
+        machineMap.set(key, {
+          process,
+          machine,
+          runs: 0,
+          seconds: 0,
+          status: op.status || 'COMPLETED',
+          startedAt: null,
+          endedAt: null,
+          isRunning: false,
+        });
       }
       const entry = machineMap.get(key)!;
       entry.runs += 1;
       entry.seconds += sec;
-      if (op.status === 'IN_PROGRESS') entry.status = 'IN PROGRESS';
+      if (op.started_at) {
+        const sTs = new Date(op.started_at).getTime();
+        if (!Number.isNaN(sTs) && (entry.startedAt === null || sTs < entry.startedAt)) {
+          entry.startedAt = sTs;
+        }
+      }
+      if (op.status === 'IN_PROGRESS') {
+        entry.status = 'IN PROGRESS';
+        entry.isRunning = true;
+        entry.endedAt = null;
+      } else if (!entry.isRunning && op.ended_at) {
+        const eTs = new Date(op.ended_at).getTime();
+        if (!Number.isNaN(eTs) && (entry.endedAt === null || eTs > entry.endedAt)) {
+          entry.endedAt = eTs;
+        }
+      }
     }
 
     if (!mt.logs.some((l) => l.stage === 'CNC_QC')) {
       machineMap.set('CNC::DEFAULT', {
         process: 'CNC',
         machine: mt.cncMachine,
-        runs: mt.cncSeconds > 0 ? 1 : 0,
+        runs: mt.cncSeconds > 0 || rc.cnc_started_at ? 1 : 0,
         seconds: mt.cncSeconds,
         status: rc.cnc_required === false ? 'SKIPPED' : rc.cnc_status || 'PENDING',
+        startedAt: rc.cnc_started_at ? new Date(rc.cnc_started_at).getTime() : null,
+        endedAt: rc.cnc_completed_at ? new Date(rc.cnc_completed_at).getTime() : null,
+        isRunning: rc.cnc_status === 'IN_PROGRESS',
       });
     }
     if (!mt.logs.some((l) => l.stage === 'VMC_QC')) {
       machineMap.set('VMC::DEFAULT', {
         process: 'VMC',
         machine: mt.vmcMachine,
-        runs: mt.vmcSeconds > 0 ? 1 : 0,
+        runs: mt.vmcSeconds > 0 || rc.vmc_started_at ? 1 : 0,
         seconds: mt.vmcSeconds,
         status: rc.vmc_required === false ? 'SKIPPED' : rc.vmc_status || 'PENDING',
+        startedAt: rc.vmc_started_at ? new Date(rc.vmc_started_at).getTime() : null,
+        endedAt: rc.vmc_completed_at ? new Date(rc.vmc_completed_at).getTime() : null,
+        isRunning: rc.vmc_status === 'IN_PROGRESS',
       });
     }
 
@@ -971,6 +1081,15 @@ export class RouteCardsComponent implements OnInit {
       'Machine Used': m.machine,
       'Status': m.status,
       'Runs': m.runs,
+      'Start Time': m.status === 'SKIPPED' || m.startedAt === null ? '—' : this.formatDateTime(new Date(m.startedAt)),
+      'End Time':
+        m.status === 'SKIPPED'
+          ? '—'
+          : m.isRunning
+          ? 'Running Now'
+          : m.endedAt !== null
+          ? this.formatDateTime(new Date(m.endedAt))
+          : '—',
       'Execution Time': m.status === 'SKIPPED' ? 'Not Used' : this.formatSimpleDuration(m.seconds),
       'Execution Time (Mins)': m.status === 'SKIPPED' ? 0 : Number((m.seconds / 60).toFixed(2)),
     }));
@@ -983,6 +1102,8 @@ export class RouteCardsComponent implements OnInit {
       'Machine Used': '',
       'Status': '',
       'Runs': mt.logs.length,
+      'Start Time': '',
+      'End Time': '',
       'Execution Time': mt.totalFormatted,
       'Execution Time (Mins)': Number((mt.totalSeconds / 60).toFixed(2)),
     });
@@ -990,7 +1111,8 @@ export class RouteCardsComponent implements OnInit {
     const wb = XLSX.utils.book_new();
     const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
     wsSummary['!cols'] = [
-      { wch: 16 }, { wch: 24 }, { wch: 28 }, { wch: 10 }, { wch: 28 }, { wch: 14 }, { wch: 8 }, { wch: 18 }, { wch: 20 },
+      { wch: 16 }, { wch: 24 }, { wch: 26 }, { wch: 10 }, { wch: 26 }, { wch: 13 }, { wch: 7 },
+      { wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 20 },
     ];
     XLSX.utils.book_append_sheet(wb, wsSummary, 'Machine Time Summary');
 
@@ -1004,15 +1126,16 @@ export class RouteCardsComponent implements OnInit {
           'Rework': op.is_rework ? 'Yes' : 'No',
           'Machine Name': op.machine_name || '—',
           'Operator': op.operator_name || '—',
-          'Started At': op.started_at ? new Date(op.started_at).toLocaleString('en-IN') : '—',
-          'Completed At': op.status === 'IN_PROGRESS' ? 'Running Now' : op.ended_at ? new Date(op.ended_at).toLocaleString('en-IN') : '—',
+          'Start Time': this.formatDateTime(op.started_at),
+          'End Time': op.status === 'IN_PROGRESS' ? 'Running Now' : this.formatDateTime(op.ended_at),
           'Execution Time': this.formatSimpleDuration(sec),
           'Execution Time (Mins)': Number((sec / 60).toFixed(2)),
         };
       });
       const wsRuns = XLSX.utils.json_to_sheet(runRows);
       wsRuns['!cols'] = [
-        { wch: 16 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 26 }, { wch: 18 }, { wch: 22 }, { wch: 22 }, { wch: 16 }, { wch: 20 },
+        { wch: 16 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 26 }, { wch: 18 },
+        { wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 20 },
       ];
       XLSX.utils.book_append_sheet(wb, wsRuns, 'Run-by-Run Log');
     }
@@ -1052,9 +1175,13 @@ export class RouteCardsComponent implements OnInit {
         'Qty': rc.quantity || 0,
         'Machines Used': usedProcesses || 'None',
         'CNC Machine': mt.cncMachine,
+        'CNC Start Time': mt.cncStartTime,
+        'CNC End Time': mt.cncEndTime,
         'CNC Execution Time': mt.cncFormatted,
         'CNC Mins': rc.cnc_required === false ? 0 : Number((mt.cncSeconds / 60).toFixed(2)),
         'VMC Machine': mt.vmcMachine,
+        'VMC Start Time': mt.vmcStartTime,
+        'VMC End Time': mt.vmcEndTime,
         'VMC Execution Time': mt.vmcFormatted,
         'VMC Mins': rc.vmc_required === false ? 0 : Number((mt.vmcSeconds / 60).toFixed(2)),
         'Total Execution Time': mt.totalFormatted,
@@ -1071,9 +1198,13 @@ export class RouteCardsComponent implements OnInit {
       'Qty': '',
       'Machines Used': '',
       'CNC Machine': '',
+      'CNC Start Time': '',
+      'CNC End Time': '',
       'CNC Execution Time': this.formatSimpleDuration(grandCncSec),
       'CNC Mins': Number((grandCncSec / 60).toFixed(2)),
       'VMC Machine': '',
+      'VMC Start Time': '',
+      'VMC End Time': '',
       'VMC Execution Time': this.formatSimpleDuration(grandVmcSec),
       'VMC Mins': Number((grandVmcSec / 60).toFixed(2)),
       'Total Execution Time': this.formatSimpleDuration(grandTotalSec),
@@ -1085,10 +1216,10 @@ export class RouteCardsComponent implements OnInit {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
     ws['!cols'] = [
-      { wch: 16 }, { wch: 24 }, { wch: 28 }, { wch: 8 }, { wch: 14 },
-      { wch: 26 }, { wch: 18 }, { wch: 11 },
-      { wch: 26 }, { wch: 18 }, { wch: 11 },
-      { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 12 },
+      { wch: 16 }, { wch: 24 }, { wch: 26 }, { wch: 8 }, { wch: 14 },
+      { wch: 24 }, { wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 10 },
+      { wch: 24 }, { wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 10 },
+      { wch: 18 }, { wch: 11 }, { wch: 16 }, { wch: 12 },
     ];
     XLSX.utils.book_append_sheet(wb, ws, 'Job Card Machine Time');
 
@@ -1106,8 +1237,8 @@ export class RouteCardsComponent implements OnInit {
           'Rework': op.is_rework ? 'Yes' : 'No',
           'Machine Name': op.machine_name || '—',
           'Operator': op.operator_name || '—',
-          'Started At': op.started_at ? new Date(op.started_at).toLocaleString('en-IN') : '—',
-          'Completed At': op.status === 'IN_PROGRESS' ? 'Running Now' : op.ended_at ? new Date(op.ended_at).toLocaleString('en-IN') : '—',
+          'Start Time': this.formatDateTime(op.started_at),
+          'End Time': op.status === 'IN_PROGRESS' ? 'Running Now' : this.formatDateTime(op.ended_at),
           'Execution Time': this.formatSimpleDuration(sec),
           'Execution Time (Mins)': Number((sec / 60).toFixed(2)),
         });
@@ -1117,7 +1248,7 @@ export class RouteCardsComponent implements OnInit {
       const wsRuns = XLSX.utils.json_to_sheet(runRows);
       wsRuns['!cols'] = [
         { wch: 16 }, { wch: 26 }, { wch: 10 }, { wch: 8 }, { wch: 8 },
-        { wch: 26 }, { wch: 18 }, { wch: 22 }, { wch: 22 }, { wch: 16 }, { wch: 20 },
+        { wch: 26 }, { wch: 18 }, { wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 20 },
       ];
       XLSX.utils.book_append_sheet(wb, wsRuns, 'Machine-Wise Runs');
     }

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
@@ -13,6 +14,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
   imports: [CommonModule, FormsModule],
   template: `
     <div class="space-y-6">
+      @if (!detailTarget(); as _unused) {
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-slate-900">Stage 1: Quotations &amp; Cost Estimation</h1>
@@ -57,8 +59,19 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               @for (inq of inquiries(); track inq.id) {
                 <tr class="hover:bg-slate-50/70">
                   <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
-                    {{ inq.inquiry_code }}
-                    <span class="text-[11px] font-medium text-slate-400">Rev {{ inq.revision_no || 1 }}</span>
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        (click)="openDetailView(inq)"
+                        class="text-indigo-700 hover:text-indigo-900 hover:underline font-extrabold cursor-pointer"
+                        title="Open Quotation Details &amp; Approve"
+                      >
+                        {{ inq.inquiry_code }}
+                      </button>
+                    } @else {
+                      <span>{{ inq.inquiry_code }}</span>
+                    }
+                    <span class="text-[11px] font-medium text-slate-400 ml-1">Rev {{ inq.revision_no || 1 }}</span>
                   </td>
                   <td class="px-4 py-3">
                     <div class="font-semibold text-slate-800">{{ inq.company_name || inq.customer_name || '—' }}</div>
@@ -140,6 +153,135 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
           </table>
         </div>
       </div>
+      } @else if (detailTarget(); as q) {
+        <!-- Admin Quotation Detail & Approval Screen -->
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <button
+                type="button"
+                (click)="detailTarget.set(null)"
+                class="text-xs font-bold text-emerald-700 hover:underline cursor-pointer mb-1 inline-block"
+              >
+                ← Back to Quotations
+              </button>
+              <div class="flex items-center gap-3">
+                <h1 class="text-2xl font-extrabold text-slate-900">{{ q.inquiry_code }}</h1>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                  Rev {{ q.revision_no || 1 }} • {{ q.status }}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Review quotation details, process flow, and costing. Approving sends this quotation directly to Job Cards (11-Stage).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              @if (q.status === 'Converted' || q.route_card) {
+                <span class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">
+                  ✓ Approved &amp; Sent to Job Card
+                </span>
+                <button
+                  type="button"
+                  (click)="goToJobCards()"
+                  class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+                >
+                  Open Job Cards →
+                </button>
+              } @else if (isAdmin()) {
+                <button
+                  type="button"
+                  (click)="approveAndCreateJobCard(q)"
+                  [disabled]="approvingQuote()"
+                  class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+                >
+                  {{ approvingQuote() ? 'Approving...' : '✓ Approve & Send to Job Card' }}
+                </button>
+              }
+              <button
+                type="button"
+                (click)="openPdf(q.id)"
+                class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Print / PDF
+              </button>
+            </div>
+          </div>
+
+          <!-- Summary Cards Row (like Image 2) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold text-slate-900">Quotation Summary</h2>
+                <p class="text-xs text-slate-500">Part, material, process flow &amp; pricing breakdown</p>
+              </div>
+              @if (q.process_flow; as pf) {
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  @for (st of getFlowSteps(pf); track st.uid; let i = $index; let last = $last) {
+                    <span class="px-2 py-0.5 rounded-full font-bold" [ngClass]="flowBadgeClass(st.stage)">
+                      {{ i + 1 }}. {{ st.label || processLabel(st.stage) }}
+                    </span>
+                    @if (!last) { <span class="text-slate-300 font-bold">→</span> }
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] font-bold text-slate-500">Quantity</p>
+                <p class="text-base font-extrabold text-slate-900 mt-0.5">{{ q.quantity }} Pcs</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] font-bold text-slate-500">Material Grade</p>
+                <p class="text-base font-extrabold text-slate-900 mt-0.5">{{ q.material_grade || '—' }}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] font-bold text-slate-500">RM Cost</p>
+                <p class="text-base font-extrabold text-slate-900 mt-0.5">₹{{ (q.latest_estimation?.material_cost || 0) | number: '1.0-2' }}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] font-bold text-slate-500">Unit Price</p>
+                <p class="text-base font-extrabold text-slate-900 mt-0.5">₹{{ (q.latest_estimation?.unit_price || 0) | number: '1.0-2' }}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <p class="text-[11px] font-bold text-emerald-700">Quotation Amount</p>
+                <p class="text-base font-extrabold text-emerald-800 mt-0.5">₹{{ (q.latest_estimation?.quoted_price || 0) | number: '1.0-2' }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Customer & Part Details + Optional PO for Approval -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Customer *</label>
+              <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold text-slate-800">
+                {{ q.company_name || q.customer_name || '—' }}
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Contact / Mobile</label>
+              <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold text-slate-800">
+                {{ q.mobile || q.email || '—' }}
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Part Name &amp; Number</label>
+              <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold text-slate-800">
+                {{ q.part_name || '—' }} {{ q.part_number ? '(' + q.part_number + ')' : '' }}
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Customer PO No (Optional for Approval)</label>
+              <input
+                [(ngModel)]="approvePoNo"
+                placeholder="e.g. PO-2026-101 (leave blank if pending)"
+                [disabled]="q.status === 'Converted'"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800"
+              />
+            </div>
+          </div>
+        </div>
+      }
 
       <!-- Step 1: Create Quotation Modal -->
       @if (showCreateModal()) {
@@ -1114,6 +1256,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 })
 export class InquiriesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly notify = inject(NotificationService);
   private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
@@ -1125,9 +1268,59 @@ export class InquiriesComponent implements OnInit {
   statusFilter = '';
 
   showCreateModal = signal(false);
+  detailTarget = signal<any>(null);
+  approvingQuote = signal(false);
+  approvePoNo = '';
   flowTarget = signal<any>(null);
   estimateTarget = signal<any>(null);
   convertTarget = signal<any>(null);
+
+  isAdmin(): boolean {
+    return this.auth.hasRole(['ADMIN', 'Admin', 'admin']);
+  }
+
+  openDetailView(inq: any): void {
+    if (!this.isAdmin()) return;
+    this.approvePoNo = inq?.customer_po_no || '';
+    this.detailTarget.set(inq);
+  }
+
+  goToJobCards(): void {
+    this.detailTarget.set(null);
+    this.router.navigate(['/route-cards']);
+  }
+
+  approveAndCreateJobCard(inq: any): void {
+    if (!this.isAdmin() || !inq) return;
+    if (!inq.process_flow) {
+      this.notify.error('Please select and save the Process Flow before approving.');
+      return;
+    }
+    this.approvingQuote.set(true);
+    const payload: any = {
+      customer_po_no: this.approvePoNo.trim() || undefined,
+      priority: 'Normal',
+      ...this.defaultFlowForm(inq.process_flow, inq.latest_estimation),
+    };
+    if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
+    if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
+    if (!payload.coating_vendor_id) delete payload.coating_vendor_id;
+
+    this.api.post<any>(`inquiries/${inq.id}/convert-to-route-card`, payload).subscribe({
+      next: (res) => {
+        this.approvingQuote.set(false);
+        const rcNo = res?.route_card?.route_card_no || res?.data?.route_card_no || '';
+        this.notify.success(`Quotation ${inq.inquiry_code} approved! Job Card ${rcNo} created at initial stage.`);
+        const updated = { ...inq, status: 'Converted', route_card: res?.route_card || res?.data || { route_card_no: rcNo } };
+        this.detailTarget.set(updated);
+        this.loadInquiries();
+      },
+      error: (err) => {
+        this.approvingQuote.set(false);
+        this.notify.error(err.error?.error || 'Failed to approve quotation & create job card');
+      },
+    });
+  }
 
   checkingConvertStock = signal(false);
   convertStockCheck = signal<any>(null);

@@ -86,7 +86,6 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                 <th class="px-4 py-3">Job Card</th>
                 <th class="px-4 py-3">Customer / PO</th>
                 <th class="px-4 py-3">Part / Material</th>
-                <th class="px-4 py-3">Optional Stages</th>
                 <th class="px-4 py-3">Machine Execution Time</th>
                 <th class="px-4 py-3">Current Stage</th>
                 <th class="px-4 py-3">Status</th>
@@ -108,25 +107,6 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   <td class="px-4 py-3">
                     <a [routerLink]="['/job-cards', rc.id]" class="font-semibold text-slate-800 hover:text-emerald-700 hover:underline block">{{ rc.part_name }}</a>
                     <div class="text-xs text-slate-500">{{ rc.material_grade || '—' }} • Heat: {{ rc.rm_heat_number || '—' }}</div>
-                  </td>
-                  <td class="px-4 py-3">
-                    <div class="flex flex-wrap gap-1 text-[10px] font-bold">
-                      <span class="px-1.5 py-0.5 rounded" [class.bg-amber-100]="rc.heat_treatment_required" [class.text-amber-800]="rc.heat_treatment_required" [class.bg-slate-100]="!rc.heat_treatment_required" [class.text-slate-400]="!rc.heat_treatment_required">
-                        HT: {{ rc.heat_treatment_required ? (rc.heat_treatment_mode === 'VENDOR' ? 'Out' : 'In') : 'Skip' }}
-                      </span>
-                      <span class="px-1.5 py-0.5 rounded" [class.bg-orange-100]="rc.rusting_required" [class.text-orange-800]="rc.rusting_required" [class.bg-slate-100]="!rc.rusting_required" [class.text-slate-400]="!rc.rusting_required">
-                        Rust: {{ rc.rusting_required ? (rc.rusting_mode === 'VENDOR' ? 'Out' : 'In') : 'Skip' }}
-                      </span>
-                      <span class="px-1.5 py-0.5 rounded" [class.bg-indigo-100]="rc.cnc_required !== false" [class.text-indigo-800]="rc.cnc_required !== false" [class.bg-slate-100]="rc.cnc_required === false" [class.text-slate-400]="rc.cnc_required === false">
-                        CNC: {{ rc.cnc_required === false ? 'Skip' : 'Yes' }}
-                      </span>
-                      <span class="px-1.5 py-0.5 rounded" [class.bg-violet-100]="rc.vmc_required !== false" [class.text-violet-800]="rc.vmc_required !== false" [class.bg-slate-100]="rc.vmc_required === false" [class.text-slate-400]="rc.vmc_required === false">
-                        VMC: {{ rc.vmc_required === false ? 'Skip' : 'Yes' }}
-                      </span>
-                      <span class="px-1.5 py-0.5 rounded" [class.bg-emerald-100]="rc.coating_required" [class.text-emerald-800]="rc.coating_required" [class.bg-slate-100]="!rc.coating_required" [class.text-slate-400]="!rc.coating_required">
-                        Coat: {{ rc.coating_required ? (rc.coating_mode === 'VENDOR' ? 'Out' : 'In') : 'Skip' }}
-                      </span>
-                    </div>
                   </td>
                   <td class="px-4 py-3">
                     <div class="space-y-1 text-[11px] min-w-[150px]">

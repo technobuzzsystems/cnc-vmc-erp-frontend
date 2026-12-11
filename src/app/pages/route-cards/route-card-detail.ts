@@ -350,51 +350,31 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                     </div>
                   </div>
 
-                  <!-- 5 Heat Treatment Sub-Processes Live Status & Qty -->
+                  <!-- Single Heat Treatment Done Option -->
                   @if (c.current_stage === 'HEAT_TREATMENT') {
-                    <div class="space-y-2">
-                      <div class="flex items-center justify-between">
-                        <p class="text-xs font-bold uppercase text-slate-500">5 Heat Treatment Sub-Processes (Live Process &amp; Qty)</p>
-                        <a routerLink="/operator/heat-treatment" class="text-[11px] font-bold text-amber-800 hover:underline">Open Full HT Workbench →</a>
+                    <div class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3"
+                      [ngClass]="isHtDone(c) ? 'bg-emerald-50/70 border-emerald-300' : 'bg-amber-50/50 border-amber-200'">
+                      <div class="space-y-0.5">
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs font-extrabold uppercase text-slate-800">Heat Treatment Status</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold"
+                            [ngClass]="isHtDone(c) ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'">
+                            {{ isHtDone(c) ? '✓ HEAT TREAT DONE' : 'PENDING' }}
+                          </span>
+                        </div>
+                        <p class="text-[11px] text-slate-600">Qty: <strong>{{ c.good_qty }} Pcs</strong></p>
                       </div>
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        @for (step of c.heatTreatments; track step.id) {
-                          <div
-                            class="flex items-center justify-between gap-2 p-2.5 rounded-xl border"
-                            [ngClass]="
-                              step.status === 'IN_PROGRESS'
-                                ? 'bg-amber-50 border-amber-400'
-                                : step.status === 'COMPLETED'
-                                ? 'bg-emerald-50/60 border-emerald-200'
-                                : 'bg-slate-50/70 border-slate-200'
-                            "
+                      <div class="flex items-center gap-2">
+                        @if (!isHtDone(c)) {
+                          <button
+                            type="button"
+                            (click)="markHeatTreatDone(c)"
+                            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shadow-sm"
                           >
-                            <div class="text-xs">
-                              <span class="font-bold text-slate-900">{{ step.step_order }}. {{ step.process_name }}</span>
-                              <span
-                                class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold"
-                                [ngClass]="
-                                  step.status === 'IN_PROGRESS'
-                                    ? 'bg-amber-500 text-white'
-                                    : step.status === 'COMPLETED'
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'bg-white border text-slate-700'
-                                "
-                              >
-                                {{ step.status === 'IN_PROGRESS' ? '● IN PROCESS' : step.status }}
-                              </span>
-                              <span class="ml-1.5 text-[11px] font-bold text-slate-600">({{ step.qty || c.good_qty }} Pcs)</span>
-                            </div>
-                            @if (step.status !== 'COMPLETED' && step.status !== 'SKIPPED') {
-                              <div class="flex gap-1">
-                                @if (step.status !== 'IN_PROGRESS') {
-                                  <button (click)="updateHtStep(step.id, 'IN_PROGRESS')" class="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold cursor-pointer">Start</button>
-                                }
-                                <button (click)="updateHtStep(step.id, 'COMPLETED')" class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold cursor-pointer">Done</button>
-                                <button (click)="updateHtStep(step.id, 'SKIPPED')" class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer">Skip</button>
-                              </div>
-                            }
-                          </div>
+                            ✓ Heat Treat Done
+                          </button>
+                        } @else {
+                          <span class="text-xs font-bold text-emerald-700">✓ Completed</span>
                         }
                       </div>
                     </div>
@@ -1581,6 +1561,32 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
       next: (res) => { this.card.set(res.data); this.syncFormsFromCard(res.data); this.notify.success('Failed RM returned to vendor'); },
       error: (err) => this.notify.error(err.error?.error || 'RM return failed'),
     });
+  }
+
+  isHtDone(card: any): boolean {
+    const steps = Array.isArray(card?.heatTreatments) ? card.heatTreatments : [];
+    return steps.length > 0 && steps.every((s: any) => s.status === 'COMPLETED' || s.status === 'SKIPPED');
+  }
+
+  markHeatTreatDone(card: any): void {
+    const steps = (Array.isArray(card?.heatTreatments) ? card.heatTreatments : []).filter(
+      (s: any) => s.status !== 'COMPLETED' && s.status !== 'SKIPPED'
+    );
+    if (!steps.length) return;
+    let remaining = steps.length;
+    for (const s of steps) {
+      this.api.patch<any>(`route-cards/${this.cardId}/heat-treatment/${s.id}`, { status: 'COMPLETED' }).subscribe({
+        next: (res) => {
+          remaining -= 1;
+          if (remaining === 0) {
+            this.card.set(res.data);
+            this.syncFormsFromCard(res.data);
+            this.notify.success('Heat Treatment marked Done!');
+          }
+        },
+        error: (err) => this.notify.error(err.error?.error || 'Failed to mark Heat Treatment done'),
+      });
+    }
   }
 
   updateHtStep(stepId: number, status: string): void {

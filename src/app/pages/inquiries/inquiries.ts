@@ -76,17 +76,19 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     <div class="text-xs text-slate-500">{{ inq.part_number || '' }} {{ inq.material_grade ? '• ' + inq.material_grade : '' }}</div>
                   </td>
                   <td class="px-4 py-3">
-                    @if (inq.process_flow; as pf) {
-                      <div class="flex flex-wrap items-center gap-1 text-[10px] font-bold max-w-[240px]">
-                        @for (st of getFlowSteps(pf); track st.uid; let i = $index; let last = $last) {
-                          <span class="px-1.5 py-0.5 rounded whitespace-nowrap" [ngClass]="flowBadgeClass(st.stage)" [title]="st.label">
-                            {{ i + 1 }}. {{ st.label || processLabel(st.stage) }}
-                          </span>
-                          @if (!last) {
-                            <span class="text-slate-300">→</span>
-                          }
-                        }
-                      </div>
+                    @if (inq.route_card?.current_stage; as stage) {
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap" [ngClass]="flowBadgeClass(stage)">
+                        {{ processLabel(stage) }}
+                      </span>
+                    } @else if (inq.process_flow; as pf) {
+                      @let steps = getFlowSteps(pf);
+                      @if (steps.length > 0) {
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap" [ngClass]="flowBadgeClass(steps[0].stage)" [title]="steps[0].label">
+                          {{ steps[0].label || processLabel(steps[0].stage) }}
+                        </span>
+                      } @else {
+                        <span class="text-xs text-slate-400">—</span>
+                      }
                     } @else if (inq.status === 'Converted') {
                       <span class="text-xs text-slate-400">—</span>
                     } @else {
@@ -427,32 +429,31 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
       @if (estimateTarget(); as target) {
         @let flow = target.process_flow;
         @let live = getLiveCostSummary();
-        <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-          <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl max-h-[94vh] flex flex-col overflow-hidden">
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+          <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200/80">
             <!-- Modal Header -->
-            <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+            <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-white">
               <div>
-                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Step 3 of 3 • Flexible Cost Sheet</span>
-                <h2 class="text-lg font-extrabold text-slate-900">
-                  {{ estForm.quote_type === 'ASSEMBLY' ? 'Multi-Part Assembly Cost Sheet' : '1-Part Cost Sheet' }} — {{ target.inquiry_code }}
+                <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-600">Step 3 of 3 • Cost Sheet</span>
+                <h2 class="text-lg font-extrabold text-slate-900 leading-snug">
+                  {{ estForm.quote_type === 'ASSEMBLY' ? 'Multi-Part Assembly' : '1-Part' }} Costing — {{ target.inquiry_code }}
                 </h2>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <!-- Toggle 1-Part vs Multi-Part Assembly -->
-                <div class="inline-flex rounded-xl bg-slate-200/80 p-0.5 text-xs font-bold">
+                <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
                   <button
                     type="button"
                     (click)="switchQuoteType('SINGLE_PART')"
-                    [ngClass]="estForm.quote_type !== 'ASSEMBLY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
-                    class="px-2.5 py-1 rounded-lg cursor-pointer"
+                    [ngClass]="estForm.quote_type !== 'ASSEMBLY' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'"
+                    class="px-3 py-1 rounded-lg cursor-pointer transition-all"
                   >
                     1-Part
                   </button>
                   <button
                     type="button"
                     (click)="switchQuoteType('ASSEMBLY')"
-                    [ngClass]="estForm.quote_type === 'ASSEMBLY' ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600'"
-                    class="px-2.5 py-1 rounded-lg cursor-pointer"
+                    [ngClass]="estForm.quote_type === 'ASSEMBLY' ? 'bg-white text-violet-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'"
+                    class="px-3 py-1 rounded-lg cursor-pointer transition-all"
                   >
                     Assembly (BOM)
                   </button>
@@ -461,50 +462,54 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   <button
                     type="button"
                     (click)="editFlowFromCostSheet(target)"
-                    class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                    class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
                   >
-                    Edit Process Flow
+                    Edit Flow
                   </button>
                 }
-                <button type="button" (click)="estimateTarget.set(null)" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-200 font-bold cursor-pointer">✕</button>
+                <button type="button" (click)="estimateTarget.set(null)" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 font-bold cursor-pointer">✕</button>
               </div>
             </div>
 
             <!-- Scrollable Body -->
-            <div class="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1">
-              <!-- Top Control Strip: Selected Flow + Qty + Currency -->
-              <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end bg-slate-50 rounded-xl border border-slate-200 p-3.5">
-                <div class="lg:col-span-6 space-y-1">
-                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Selected Process Flow ({{ getFlowSteps(flow).length }} Steps — Exact Order)</span>
+            <div class="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1 bg-slate-50/50">
+              <!-- Top Control Strip: Process Route + Qty + Currency -->
+              <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                <div class="lg:col-span-7 space-y-1.5">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                    Process Route ({{ getFlowSteps(flow).length }} Steps)
+                  </span>
                   @if (flow) {
-                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                       @for (st of getFlowSteps(flow); track st.uid; let i = $index; let last = $last) {
-                        <span class="px-2 py-0.5 rounded-md font-bold" [ngClass]="flowBadgeClass(st.stage)">{{ i + 1 }}. {{ st.label || processLabel(st.stage) }}</span>
-                        @if (!last) { <span class="text-slate-400 font-bold">→</span> }
+                        <span class="px-2 py-0.5 rounded-full font-bold" [ngClass]="flowBadgeClass(st.stage)">{{ i + 1 }}. {{ st.label || processLabel(st.stage) }}</span>
+                        @if (!last) { <span class="text-slate-300 font-bold">→</span> }
                       }
                     </div>
                   }
                 </div>
                 <div class="lg:col-span-2">
-                  <label class="block text-[11px] font-bold text-slate-600 mb-1">
-                    {{ estForm.quote_type === 'ASSEMBLY' ? 'No. of Assemblies' : 'Quoted Qty (Pcs)' }}
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">
+                    {{ estForm.quote_type === 'ASSEMBLY' ? 'Assemblies' : 'Qty (Pcs)' }}
                   </label>
-                  <input type="number" min="1" [(ngModel)]="estForm.quantity" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-sm font-bold" />
+                  <input type="number" min="1" [(ngModel)]="estForm.quantity" class="w-full px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white text-sm font-bold" />
                 </div>
-                <div class="lg:col-span-2">
-                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Currency</label>
-                  <select [(ngModel)]="estForm.currency" (ngModelChange)="onCurrencyChange($event)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-sm font-bold">
-                    <option value="INR">INR (₹)</option>
-                    <option value="USD">USD ($)</option>
-                    <option value="EUR">EUR (€)</option>
-                  </select>
-                </div>
-                @if (estForm.currency !== 'INR') {
-                  <div class="lg:col-span-2">
-                    <label class="block text-[11px] font-bold text-indigo-700 mb-1">Rate (₹ / {{ estForm.currency }})</label>
-                    <input type="number" min="1" step="0.01" [(ngModel)]="estForm.exchange_rate" class="w-full px-2.5 py-1.5 border-2 border-indigo-200 rounded-lg bg-white text-sm font-bold" />
+                <div class="lg:col-span-3 flex gap-2">
+                  <div class="flex-1">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">Currency</label>
+                    <select [(ngModel)]="estForm.currency" (ngModelChange)="onCurrencyChange($event)" class="w-full px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white text-sm font-bold">
+                      <option value="INR">INR (₹)</option>
+                      <option value="USD">USD ($)</option>
+                      <option value="EUR">EUR (€)</option>
+                    </select>
                   </div>
-                }
+                  @if (estForm.currency !== 'INR') {
+                    <div class="w-24">
+                      <label class="block text-[11px] font-bold text-indigo-600 mb-1">Rate (₹)</label>
+                      <input type="number" min="1" step="0.01" [(ngModel)]="estForm.exchange_rate" class="w-full px-2.5 py-1.5 border border-indigo-200 rounded-xl bg-white text-sm font-bold" />
+                    </div>
+                  }
+                </div>
               </div>
 
               <!-- Parts / Assembly Sub-Parts Section -->

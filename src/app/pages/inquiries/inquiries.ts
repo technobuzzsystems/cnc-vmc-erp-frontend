@@ -65,16 +65,26 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     <div class="text-xs text-slate-500">{{ inq.mobile || inq.email || '' }}</div>
                   </td>
                   <td class="px-4 py-3">
-                    <div class="font-semibold text-slate-800">{{ inq.part_name || '—' }}</div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="font-semibold text-slate-800">{{ inq.part_name || '—' }}</span>
+                      @if (inq.quote_type === 'ASSEMBLY' || (inq.latest_estimation?.cost_breakdown?.items?.length || 0) > 1) {
+                        <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-extrabold">
+                          ASSEMBLY ({{ inq.latest_estimation?.cost_breakdown?.items?.length || 'BOM' }})
+                        </span>
+                      }
+                    </div>
                     <div class="text-xs text-slate-500">{{ inq.part_number || '' }} {{ inq.material_grade ? '• ' + inq.material_grade : '' }}</div>
                   </td>
                   <td class="px-4 py-3">
                     @if (inq.process_flow; as pf) {
-                      <div class="flex flex-wrap gap-1 text-[10px] font-bold max-w-[200px]">
-                        @for (key of orderedSelectedFlowKeys(pf); track key) {
-                          <span class="px-1.5 py-0.5 rounded" [ngClass]="flowBadgeClass(key)">
-                            {{ processLabel(key) }}
+                      <div class="flex flex-wrap items-center gap-1 text-[10px] font-bold max-w-[240px]">
+                        @for (st of getFlowSteps(pf); track st.uid; let i = $index; let last = $last) {
+                          <span class="px-1.5 py-0.5 rounded whitespace-nowrap" [ngClass]="flowBadgeClass(st.stage)" [title]="st.label">
+                            {{ i + 1 }}. {{ st.label || processLabel(st.stage) }}
                           </span>
+                          @if (!last) {
+                            <span class="text-slate-300">→</span>
+                          }
                         }
                       </div>
                     } @else if (inq.status === 'Converted') {
@@ -87,7 +97,16 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   </td>
                   <td class="px-4 py-3 font-semibold">{{ inq.quantity }}</td>
                   <td class="px-4 py-3 font-bold text-emerald-700 whitespace-nowrap">
-                    {{ inq.latest_estimation ? ('₹' + (inq.latest_estimation.quoted_price | number: '1.0-2')) : 'Not Estimated' }}
+                    @if (inq.latest_estimation; as le) {
+                      <div>₹{{ le.quoted_price | number: '1.0-2' }}</div>
+                      @if (le.currency && le.currency !== 'INR' && le.exchange_rate > 0) {
+                        <div class="text-[11px] font-semibold text-indigo-600">
+                          {{ le.currency === 'USD' ? '$' : '€' }} {{ (le.quoted_price / le.exchange_rate) | number: '1.2-2' }}
+                        </div>
+                      }
+                    } @else {
+                      <span class="text-slate-400 font-semibold">Not Estimated</span>
+                    }
                   </td>
                   <td class="px-4 py-3">
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">{{ inq.status }}</span>
@@ -128,6 +147,27 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Step 1 of 3</span>
               <h2 class="text-lg font-bold text-slate-900">New Quotation / Inquiry</h2>
             </div>
+
+            <!-- Quotation Type Selector: Single Part vs Multi-Part Assembly -->
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">
+              <button
+                type="button"
+                (click)="createForm.quote_type = 'SINGLE_PART'"
+                [ngClass]="createForm.quote_type !== 'ASSEMBLY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                class="py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer"
+              >
+                1-Part Quotation
+              </button>
+              <button
+                type="button"
+                (click)="createForm.quote_type = 'ASSEMBLY'"
+                [ngClass]="createForm.quote_type === 'ASSEMBLY' ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                class="py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer"
+              >
+                Multi-Part Assembly (BOM)
+              </button>
+            </div>
+
             <div class="grid grid-cols-2 gap-3 text-sm">
               <div class="col-span-2">
                 <label class="block text-xs font-bold text-slate-600 mb-1">Existing Customer (Optional)</label>
@@ -143,10 +183,28 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                 <input [(ngModel)]="createForm.mobile" placeholder="Mobile *" class="px-3 py-2 border rounded-xl" />
                 <input [(ngModel)]="createForm.email" placeholder="Email" class="col-span-2 px-3 py-2 border rounded-xl" />
               }
-              <input [(ngModel)]="createForm.part_name" placeholder="Part Name *" class="px-3 py-2 border rounded-xl" />
-              <input [(ngModel)]="createForm.part_number" placeholder="Part Number" class="px-3 py-2 border rounded-xl" />
-              <input [(ngModel)]="createForm.material_grade" placeholder="Material Grade (e.g. EN24)" class="px-3 py-2 border rounded-xl" />
-              <input type="number" [(ngModel)]="createForm.quantity" placeholder="Quantity" class="px-3 py-2 border rounded-xl" />
+              <input
+                [(ngModel)]="createForm.part_name"
+                [placeholder]="createForm.quote_type === 'ASSEMBLY' ? 'Assembly Name * (e.g. Pressure Test Device)' : 'Part Name *'"
+                class="px-3 py-2 border rounded-xl"
+              />
+              <input
+                [(ngModel)]="createForm.part_number"
+                [placeholder]="createForm.quote_type === 'ASSEMBLY' ? 'Assembly / Drawing No' : 'Part Number'"
+                class="px-3 py-2 border rounded-xl"
+              />
+              <input
+                [(ngModel)]="createForm.material_grade"
+                [placeholder]="createForm.quote_type === 'ASSEMBLY' ? 'Primary Material (Optional)' : 'Material Grade (e.g. EN24)'"
+                class="px-3 py-2 border rounded-xl"
+              />
+              <input
+                type="number"
+                min="1"
+                [(ngModel)]="createForm.quantity"
+                [placeholder]="createForm.quote_type === 'ASSEMBLY' ? 'No. of Assemblies' : 'Quantity'"
+                class="px-3 py-2 border rounded-xl"
+              />
               <textarea [(ngModel)]="createForm.notes" rows="2" placeholder="Notes / Specifications" class="col-span-2 px-3 py-2 border rounded-xl"></textarea>
             </div>
             <div class="flex justify-end gap-2 pt-2">
@@ -157,151 +215,207 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
         </div>
       }
 
-      <!-- Step 2: Select Job Card Process Flow Modal -->
+      <!-- Step 2: Multi-Pass Job Card Process Flow Builder Modal -->
       @if (flowTarget(); as target) {
-        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div>
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Step 2 of 3 • Process Flow Setup</span>
-              <h2 class="text-lg font-bold text-slate-900">Select Job Card Process Flow — {{ target.inquiry_code }}</h2>
-              <p class="text-xs text-slate-500 mt-0.5">
-                Select which processes are required for <strong>{{ target.part_name || target.inquiry_code }}</strong>. Your Cost Sheet will show only the selected processes.
-              </p>
+        <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Step 2 of 3 • Multi-Pass Process Routing</span>
+                <h2 class="text-lg font-extrabold text-slate-900">Build Job Card Process Flow — {{ target.inquiry_code }}</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Add any process <strong>multiple times</strong> (e.g. CNC → Heat Treat → CNC → VMC → CNC) and arrange the exact order for <strong>{{ target.part_name || target.inquiry_code }}</strong>.
+                </p>
+              </div>
+              <button type="button" (click)="flowTarget.set(null)" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-200 font-bold cursor-pointer">✕</button>
             </div>
 
-            <div class="space-y-3 border-t pt-3">
-              <p class="text-xs font-bold uppercase text-slate-500">Optional Processes (Check only if required for this job)</p>
+            <!-- Scrollable Builder Body -->
+            <div class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+              <!-- Quick-Add Process Buttons -->
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">Click to Add Process Step (Can Be Added Multiple Times)</p>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" (click)="addFlowStep('CNC_QC')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                    + Add CNC
+                  </button>
+                  <button type="button" (click)="addFlowStep('VMC_QC')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer">
+                    + Add VMC
+                  </button>
+                  <button type="button" (click)="addFlowStep('HEAT_TREATMENT')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+                    + Add Heat Treat
+                  </button>
+                  <button type="button" (click)="addFlowStep('RUSTING')" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer">
+                    + Add Rusting
+                  </button>
+                  <button type="button" (click)="addFlowStep('COATING')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                    + Add Coating
+                  </button>
+                </div>
+              </div>
 
-              <!-- 1. Heat Treatment -->
-              <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="flowForm.heat_treatment_required" />
-                  Heat Treatment Required?
-                </label>
-                @if (flowForm.heat_treatment_required) {
-                  <div class="grid grid-cols-2 gap-2 text-xs">
-                    <select [(ngModel)]="flowForm.heat_treatment_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="IN_HOUSE">Mode: In-House</option>
-                      <option value="VENDOR">Mode: Outsourced (Vendor)</option>
-                    </select>
-                    @if (flowForm.heat_treatment_mode === 'VENDOR') {
-                      <select [(ngModel)]="flowForm.heat_treatment_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                        <option value="">Select HT Vendor</option>
-                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
-                      </select>
-                    } @else {
-                      <input [(ngModel)]="flowForm.heat_treatment_department" placeholder="In-House Furnace / Dept" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+              <!-- Fixed Start Indicator -->
+              <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 px-1">
+                <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Fixed Start</span>
+                <span>Quote / PO → Raw Material + R.M. QC</span>
+              </div>
+
+              <!-- Ordered Multi-Pass Process Steps -->
+              <div class="space-y-2.5">
+                @for (step of flowSteps(); track step.uid; let i = $index) {
+                  <div class="p-3 rounded-xl border space-y-2 transition-all" [ngClass]="flowCardBorderClass(step.stage)">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                          {{ i + 1 }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold shrink-0" [ngClass]="flowBadgeClass(step.stage)">
+                          {{ processLabel(step.stage) }}
+                        </span>
+                        <input
+                          [(ngModel)]="step.label"
+                          placeholder="Operation name (e.g. CNC Roughing / Op-1)"
+                          class="flex-1 min-w-[140px] px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      <div class="flex items-center gap-1 text-[11px] shrink-0">
+                        <button
+                          type="button"
+                          (click)="moveFlowStep(i, -1)"
+                          [disabled]="i === 0"
+                          class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold cursor-pointer"
+                          title="Move Step Up"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          (click)="moveFlowStep(i, 1)"
+                          [disabled]="i === flowSteps().length - 1"
+                          class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold cursor-pointer"
+                          title="Move Step Down"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          (click)="duplicateFlowStep(i)"
+                          class="px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold cursor-pointer"
+                          title="Repeat this process again"
+                        >
+                          + Repeat
+                        </button>
+                        <button
+                          type="button"
+                          (click)="removeFlowStep(i)"
+                          class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold cursor-pointer"
+                          title="Remove step"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Per-Step Details for Heat Treat, Rusting & Coating -->
+                    @if (step.stage === 'HEAT_TREATMENT') {
+                      <div class="grid grid-cols-2 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="IN_HOUSE">Mode: In-House</option>
+                          <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select HT Vendor</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="In-House Furnace / Dept" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                      </div>
+                    } @else if (step.stage === 'RUSTING') {
+                      <div class="grid grid-cols-3 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.sub_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="Anti-Rust Oil Dip">Anti-Rust Oil Dip</option>
+                          <option value="De-Rusting / Pickling">De-Rusting / Pickling</option>
+                          <option value="Rust Preventive Treatment">Rust Preventive</option>
+                          <option value="Passivation">Passivation</option>
+                          <option value="Shot Blasting / Rust Removal">Shot Blasting</option>
+                        </select>
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="IN_HOUSE">In-House</option>
+                          <option value="VENDOR">Outsourced (Vendor)</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select Vendor</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="In-House Bay" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                      </div>
+                    } @else if (step.stage === 'COATING') {
+                      <div class="grid grid-cols-3 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.sub_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="Black Oxide">Black Oxide</option>
+                          <option value="Zinc Plating">Zinc Plating</option>
+                          <option value="Hard Chrome">Hard Chrome</option>
+                          <option value="Nickel Plating">Nickel Plating</option>
+                          <option value="Anodizing">Anodizing</option>
+                          <option value="Powder Coating">Powder Coating</option>
+                          <option value="Phosphating">Phosphating</option>
+                        </select>
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="VENDOR">Outsourced (Vendor)</option>
+                          <option value="IN_HOUSE">In-House</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select Vendor</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="In-House Shop" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                      </div>
                     }
+                  </div>
+                } @empty {
+                  <div class="p-6 rounded-xl border-2 border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    No process steps added yet. Click <strong>+ Add CNC</strong>, <strong>+ Add VMC</strong>, <strong>+ Add Heat Treat</strong>, etc. above to build your flow.
                   </div>
                 }
               </div>
 
-              <!-- 2. Rusting -->
-              <div class="p-3 rounded-xl border border-orange-200 bg-orange-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="flowForm.rusting_required" />
-                  Rusting Required?
-                </label>
-                @if (flowForm.rusting_required) {
-                  <div class="grid grid-cols-3 gap-2 text-xs">
-                    <select [(ngModel)]="flowForm.rusting_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="Anti-Rust Oil Dip">Anti-Rust Oil Dip</option>
-                      <option value="De-Rusting / Pickling">De-Rusting / Pickling</option>
-                      <option value="Rust Preventive Treatment">Rust Preventive</option>
-                      <option value="Passivation">Passivation</option>
-                      <option value="Shot Blasting / Rust Removal">Shot Blasting</option>
-                    </select>
-                    <select [(ngModel)]="flowForm.rusting_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="IN_HOUSE">In-House</option>
-                      <option value="VENDOR">Outsourced (Vendor)</option>
-                    </select>
-                    @if (flowForm.rusting_mode === 'VENDOR') {
-                      <select [(ngModel)]="flowForm.rusting_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                        <option value="">Select Vendor</option>
-                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
-                      </select>
-                    } @else {
-                      <input [(ngModel)]="flowForm.rusting_department" placeholder="In-House Bay" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+              <!-- Fixed End Indicator + Live Route Preview -->
+              <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 px-1">
+                <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Fixed End</span>
+                <span>Final Inspection → Marking → Dispatch</span>
+              </div>
+
+              @if (flowSteps().length > 0) {
+                <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs space-y-1">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800 block">Final Process Route Preview ({{ flowSteps().length }} Steps)</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[11px]">R.M. + QC</span>
+                    <span class="text-slate-400 font-bold">→</span>
+                    @for (st of flowSteps(); track st.uid; let i = $index) {
+                      <span class="px-2 py-0.5 rounded font-bold text-[11px]" [ngClass]="flowBadgeClass(st.stage)">
+                        {{ i + 1 }}. {{ st.label || processLabel(st.stage) }}
+                      </span>
+                      <span class="text-slate-400 font-bold">→</span>
                     }
+                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[11px]">Final QC &amp; Dispatch</span>
                   </div>
-                }
-              </div>
-
-              <!-- 3. CNC -->
-              <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="flowForm.cnc_required" />
-                  CNC Required?
-                </label>
-              </div>
-
-              <!-- 4. VMC -->
-              <div class="p-3 rounded-xl border border-violet-200 bg-violet-50/40">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="flowForm.vmc_required" />
-                  VMC Required?
-                </label>
-              </div>
-
-              <!-- 5. Coating -->
-              <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="flowForm.coating_required" />
-                  Coating Required?
-                </label>
-                @if (flowForm.coating_required) {
-                  <div class="grid grid-cols-3 gap-2 text-xs">
-                    <select [(ngModel)]="flowForm.coating_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="Black Oxide">Black Oxide</option>
-                      <option value="Zinc Plating">Zinc Plating</option>
-                      <option value="Hard Chrome">Hard Chrome</option>
-                      <option value="Nickel Plating">Nickel Plating</option>
-                      <option value="Anodizing">Anodizing</option>
-                      <option value="Powder Coating">Powder Coating</option>
-                      <option value="Phosphating">Phosphating</option>
-                    </select>
-                    <select [(ngModel)]="flowForm.coating_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="VENDOR">Outsourced (Vendor)</option>
-                      <option value="IN_HOUSE">In-House</option>
-                    </select>
-                    @if (flowForm.coating_mode === 'VENDOR') {
-                      <select [(ngModel)]="flowForm.coating_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                        <option value="">Select Vendor</option>
-                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
-                      </select>
-                    } @else {
-                      <input [(ngModel)]="flowForm.coating_department" placeholder="In-House Shop" class="px-2.5 py-1.5 border rounded-lg bg-white" />
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-
-            <!-- Process Order -->
-            <div class="space-y-2 border-t pt-3">
-              <p class="text-xs font-bold uppercase text-slate-500">Process Order</p>
-              <p class="text-[11px] text-slate-500">Quote, raw material, final inspection, marking, and dispatch stay fixed. Selected steps run after raw material in the order below.</p>
-              @for (key of flowForm.process_sequence; track key; let i = $index) {
-                <div
-                  class="flex items-center justify-between px-3 py-1.5 rounded-lg border text-xs"
-                  [ngClass]="isFlowKeySelected(flowForm, key) ? 'border-slate-200 bg-slate-50' : 'border-dashed border-slate-200 bg-slate-50/40 opacity-55'"
-                >
-                  <span class="font-semibold text-slate-700">
-                    {{ i + 1 }}. {{ processLabel(key) }}
-                    @if (!isFlowKeySelected(flowForm, key)) {
-                      <span class="ml-1 text-[10px] font-bold text-slate-400">(Skipped)</span>
-                    }
-                  </span>
-                  <span class="flex gap-1">
-                    <button type="button" (click)="moveFlowProcess(i, -1)" [disabled]="i === 0" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Up</button>
-                    <button type="button" (click)="moveFlowProcess(i, 1)" [disabled]="i === flowForm.process_sequence.length - 1" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Down</button>
-                  </span>
                 </div>
               }
             </div>
 
-            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t">
-              <button (click)="flowTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
+            <!-- Footer -->
+            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50/70 flex flex-wrap justify-end gap-2">
+              <button (click)="flowTarget.set(null)" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer">Cancel</button>
               <button (click)="saveFlow(false)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold cursor-pointer">Save Flow</button>
               <button (click)="saveFlow(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer">Save Flow &amp; Open Cost Sheet →</button>
             </div>
@@ -309,74 +423,410 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
         </div>
       }
 
-      <!-- Step 3: CNC/VMC Cost Estimation Modal (Shows ONLY Selected Process Fields!) -->
+      <!-- Step 3: Flexible Single-Part & Multi-Part Assembly Cost Sheet Modal -->
       @if (estimateTarget(); as target) {
         @let flow = target.process_flow;
-        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div class="flex flex-wrap items-start justify-between gap-2">
+        @let live = getLiveCostSummary();
+        <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl max-h-[94vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
               <div>
-                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Step 3 of 3 • Dynamic Cost Sheet</span>
-                <h2 class="text-lg font-bold text-slate-900">CNC &amp; VMC Cost Sheet — {{ target.inquiry_code }}</h2>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Step 3 of 3 • Flexible Cost Sheet</span>
+                <h2 class="text-lg font-extrabold text-slate-900">
+                  {{ estForm.quote_type === 'ASSEMBLY' ? 'Multi-Part Assembly Cost Sheet' : '1-Part Cost Sheet' }} — {{ target.inquiry_code }}
+                </h2>
               </div>
-              @if (target.status !== 'Converted') {
-                <button
-                  type="button"
-                  (click)="editFlowFromCostSheet(target)"
-                  class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-                >
-                  Edit Process Flow
-                </button>
-              }
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Toggle 1-Part vs Multi-Part Assembly -->
+                <div class="inline-flex rounded-xl bg-slate-200/80 p-0.5 text-xs font-bold">
+                  <button
+                    type="button"
+                    (click)="switchQuoteType('SINGLE_PART')"
+                    [ngClass]="estForm.quote_type !== 'ASSEMBLY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+                    class="px-2.5 py-1 rounded-lg cursor-pointer"
+                  >
+                    1-Part
+                  </button>
+                  <button
+                    type="button"
+                    (click)="switchQuoteType('ASSEMBLY')"
+                    [ngClass]="estForm.quote_type === 'ASSEMBLY' ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600'"
+                    class="px-2.5 py-1 rounded-lg cursor-pointer"
+                  >
+                    Assembly (BOM)
+                  </button>
+                </div>
+                @if (target.status !== 'Converted') {
+                  <button
+                    type="button"
+                    (click)="editFlowFromCostSheet(target)"
+                    class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    Edit Process Flow
+                  </button>
+                }
+                <button type="button" (click)="estimateTarget.set(null)" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-200 font-bold cursor-pointer">✕</button>
+              </div>
             </div>
 
-            <!-- Selected Process Flow Summary Strip -->
-            @if (flow) {
-              <div class="px-3.5 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center gap-1.5 text-xs">
-                <span class="font-bold text-indigo-900 mr-1">Selected Flow:</span>
-                @for (key of orderedSelectedFlowKeys(flow); track key; let last = $last) {
-                  <span class="px-2 py-0.5 rounded-md font-bold" [ngClass]="flowBadgeClass(key)">{{ processLabel(key) }}</span>
-                  @if (!last) {
-                    <span class="text-slate-400 font-bold">→</span>
+            <!-- Scrollable Body -->
+            <div class="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1">
+              <!-- Top Control Strip: Selected Flow + Qty + Currency -->
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end bg-slate-50 rounded-xl border border-slate-200 p-3.5">
+                <div class="lg:col-span-6 space-y-1">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Selected Process Flow ({{ getFlowSteps(flow).length }} Steps — Exact Order)</span>
+                  @if (flow) {
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                      @for (st of getFlowSteps(flow); track st.uid; let i = $index; let last = $last) {
+                        <span class="px-2 py-0.5 rounded-md font-bold" [ngClass]="flowBadgeClass(st.stage)">{{ i + 1 }}. {{ st.label || processLabel(st.stage) }}</span>
+                        @if (!last) { <span class="text-slate-400 font-bold">→</span> }
+                      }
+                    </div>
                   }
+                </div>
+                <div class="lg:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                    {{ estForm.quote_type === 'ASSEMBLY' ? 'No. of Assemblies' : 'Quoted Qty (Pcs)' }}
+                  </label>
+                  <input type="number" min="1" [(ngModel)]="estForm.quantity" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-sm font-bold" />
+                </div>
+                <div class="lg:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Currency</label>
+                  <select [(ngModel)]="estForm.currency" (ngModelChange)="onCurrencyChange($event)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-sm font-bold">
+                    <option value="INR">INR (₹)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                  </select>
+                </div>
+                @if (estForm.currency !== 'INR') {
+                  <div class="lg:col-span-2">
+                    <label class="block text-[11px] font-bold text-indigo-700 mb-1">Rate (₹ / {{ estForm.currency }})</label>
+                    <input type="number" min="1" step="0.01" [(ngModel)]="estForm.exchange_rate" class="w-full px-2.5 py-1.5 border-2 border-indigo-200 rounded-lg bg-white text-sm font-bold" />
+                  </div>
                 }
               </div>
-            }
 
-            <p class="text-xs text-slate-500">Showing only the processes selected in your saved Job Card Process Flow.</p>
+              <!-- Parts / Assembly Sub-Parts Section -->
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                    {{ estForm.quote_type === 'ASSEMBLY' ? 'Assembly Sub-Parts (BOM Items — ' + estForm.items.length + ')' : 'Part Material & Selected Process Costing (Per Piece)' }}
+                  </h3>
+                  @if (estForm.quote_type === 'ASSEMBLY') {
+                    <button
+                      type="button"
+                      (click)="addCostItem()"
+                      class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      + Add Sub-Part
+                    </button>
+                  }
+                </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
-              <!-- Core Always-Visible Fields -->
-              <div><label class="text-xs font-bold text-slate-500">Quantity</label><input type="number" [(ngModel)]="estForm.quantity" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">RM Weight (kg)</label><input type="number" [(ngModel)]="estForm.rm_weight_kg" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">RM Rate (₹/kg)</label><input type="number" [(ngModel)]="estForm.rm_rate_per_kg" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+                @for (item of estForm.items; track $index; let idx = $index) {
+                  @let calc = computeItemCost(item, flow);
+                  <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <!-- Part Header -->
+                    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white text-[11px] font-extrabold">
+                          {{ estForm.quote_type === 'ASSEMBLY' ? 'Part #' + (idx + 1) : 'Part Costing' }}
+                        </span>
+                        <span class="text-xs font-bold text-slate-700">{{ item.part_name || 'Untitled Part' }}</span>
+                      </div>
+                      <div class="flex items-center gap-3 text-xs">
+                        <span class="font-bold text-slate-600">Net RM: <strong class="text-slate-900">₹{{ calc.netRm | number: '1.0-2' }}</strong></span>
+                        <span class="font-bold text-emerald-700">
+                          Rate/Pc: <strong>₹{{ calc.unitRate | number: '1.0-2' }}</strong>
+                          @if (estForm.quote_type === 'ASSEMBLY' && item.qty_per_assembly > 1) {
+                            <span class="text-violet-700 ml-1">× {{ item.qty_per_assembly }} = ₹{{ calc.lineTotal | number: '1.0-2' }}</span>
+                          }
+                        </span>
+                        @if (estForm.quote_type === 'ASSEMBLY' && estForm.items.length > 1) {
+                          <button type="button" (click)="removeCostItem(idx)" class="text-rose-600 hover:underline font-bold cursor-pointer">Remove</button>
+                        }
+                      </div>
+                    </div>
 
-              <!-- Selected Optional Processes Only -->
-              @if (flow?.heat_treatment_required) {
-                <div><label class="text-xs font-bold text-amber-700">Heat Treat (₹)</label><input type="number" [(ngModel)]="estForm.heat_treatment_cost" class="w-full px-3 py-2 border border-amber-300 rounded-xl mt-1" /></div>
-              }
-              @if (flow?.rusting_required) {
-                <div><label class="text-xs font-bold text-orange-700">Rusting (₹)</label><input type="number" [(ngModel)]="estForm.rusting_cost" class="w-full px-3 py-2 border border-orange-300 rounded-xl mt-1" /></div>
-              }
-              @if (flow?.coating_required) {
-                <div><label class="text-xs font-bold text-emerald-700">Coating (₹)</label><input type="number" [(ngModel)]="estForm.coating_cost" class="w-full px-3 py-2 border border-emerald-300 rounded-xl mt-1" /></div>
-              }
-              @if (flow?.cnc_required !== false) {
-                <div><label class="text-xs font-bold text-indigo-700">CNC Hrs</label><input type="number" [(ngModel)]="estForm.cnc_hours" class="w-full px-3 py-2 border border-indigo-200 rounded-xl mt-1" /></div>
-                <div><label class="text-xs font-bold text-indigo-700">CNC ₹/hr</label><input type="number" [(ngModel)]="estForm.cnc_rate" class="w-full px-3 py-2 border border-indigo-200 rounded-xl mt-1" /></div>
-              }
-              @if (flow?.vmc_required !== false) {
-                <div><label class="text-xs font-bold text-violet-700">VMC Hrs</label><input type="number" [(ngModel)]="estForm.vmc_hours" class="w-full px-3 py-2 border border-violet-200 rounded-xl mt-1" /></div>
-                <div><label class="text-xs font-bold text-violet-700">VMC ₹/hr</label><input type="number" [(ngModel)]="estForm.vmc_rate" class="w-full px-3 py-2 border border-violet-200 rounded-xl mt-1" /></div>
-              }
+                    <div class="p-4 space-y-3.5 text-xs">
+                      <!-- Part Identity (compact row; shown in full for Assembly, optional quick edit for Single Part) -->
+                      @if (estForm.quote_type === 'ASSEMBLY') {
+                        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 pb-3 border-b border-slate-100">
+                          <div class="sm:col-span-2">
+                            <label class="block font-bold text-slate-600 mb-1">Sub-Part Name *</label>
+                            <input [(ngModel)]="item.part_name" placeholder="e.g. Support Plate / Shaft" class="w-full px-2.5 py-1.5 border rounded-lg" />
+                          </div>
+                          <div>
+                            <label class="block font-bold text-slate-600 mb-1">Drg / Part No</label>
+                            <input [(ngModel)]="item.drawing_no" placeholder="e.g. DAAF088011" class="w-full px-2.5 py-1.5 border rounded-lg" />
+                          </div>
+                          <div>
+                            <label class="block font-bold text-slate-600 mb-1">Material Grade</label>
+                            <input [(ngModel)]="item.material_grade" placeholder="e.g. EN24 / ALMG3" class="w-full px-2.5 py-1.5 border rounded-lg" />
+                          </div>
+                          <div>
+                            <label class="block font-bold text-slate-600 mb-1">Size (mm)</label>
+                            <input [(ngModel)]="item.size_text" placeholder="Ø65 × 80L" class="w-full px-2.5 py-1.5 border rounded-lg" />
+                          </div>
+                          <div>
+                            <label class="block font-bold text-violet-700 mb-1">Qty / Assy</label>
+                            <input type="number" min="1" [(ngModel)]="item.qty_per_assembly" class="w-full px-2.5 py-1.5 border-2 border-violet-200 rounded-lg font-bold" />
+                          </div>
+                        </div>
+                      }
 
-              <!-- Core Finishing & Margin Fields -->
-              <div><label class="text-xs font-bold text-slate-500">Marking Cost (₹)</label><input type="number" [(ngModel)]="estForm.marking_cost" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
-              <div><label class="text-xs font-bold text-slate-500">Profit Margin (%)</label><input type="number" [(ngModel)]="estForm.profit_margin_pct" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+                      <!-- Raw Material Costing Block (Dual: By Weight + Scrap OR Direct ₹) -->
+                      <div class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="font-extrabold text-slate-700 uppercase text-[11px]">Raw Material Cost (Per Pc)</span>
+                          <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5 text-[11px] font-bold">
+                            <button
+                              type="button"
+                              (click)="item.rm_mode = 'WEIGHT'"
+                              [ngClass]="item.rm_mode !== 'DIRECT' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'"
+                              class="px-2 py-0.5 rounded-md cursor-pointer"
+                            >
+                              Weight × Rate (with Scrap)
+                            </button>
+                            <button
+                              type="button"
+                              (click)="item.rm_mode = 'DIRECT'"
+                              [ngClass]="item.rm_mode === 'DIRECT' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'"
+                              class="px-2 py-0.5 rounded-md cursor-pointer"
+                            >
+                              Direct ₹
+                            </button>
+                          </div>
+                        </div>
+
+                        @if (item.rm_mode !== 'DIRECT') {
+                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div>
+                              <label class="block font-bold text-slate-500 mb-1">Raw Weight (kg)</label>
+                              <input type="number" min="0" step="any" [(ngModel)]="item.raw_weight_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
+                            </div>
+                            <div>
+                              <label class="block font-bold text-slate-500 mb-1">RM Rate (₹/kg)</label>
+                              <input type="number" min="0" step="any" [(ngModel)]="item.rm_rate_per_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
+                            </div>
+                            <div>
+                              <label class="block font-bold text-slate-500 mb-1">Scrap Weight (kg, Opt)</label>
+                              <input type="number" min="0" step="any" [(ngModel)]="item.scrap_weight_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
+                            </div>
+                            <div>
+                              <label class="block font-bold text-slate-500 mb-1">Scrap Rate (₹/kg)</label>
+                              <input type="number" min="0" step="any" [(ngModel)]="item.scrap_rate_per_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
+                            </div>
+                          </div>
+                        } @else {
+                          <div class="max-w-xs">
+                            <label class="block font-bold text-slate-500 mb-1">Direct Raw Material Cost (₹ / Pc)</label>
+                            <input type="number" min="0" step="any" [(ngModel)]="item.direct_rm_cost" class="w-full px-2.5 py-1.5 border rounded-lg bg-white font-bold" />
+                          </div>
+                        }
+                      </div>
+
+                      <!-- Ordered Process Step Cost Cards (Matches Every Step in Step 2 Flow — Including Multiple CNC/VMC Passes!) -->
+                      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        @for (sc of item.step_costs; track sc.uid; let sIdx = $index) {
+                          <div class="p-2.5 rounded-xl border space-y-1.5" [ngClass]="flowCardBorderClass(sc.stage)">
+                            <div class="flex items-center justify-between gap-1">
+                              <span class="font-extrabold text-slate-800 truncate" [title]="sc.label">
+                                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-900 text-white mr-1">{{ sIdx + 1 }}</span>
+                                {{ sc.label }}
+                              </span>
+                              @if (sc.stage === 'CNC_QC' || sc.stage === 'VMC_QC') {
+                                <button
+                                  type="button"
+                                  (click)="sc.calc_mode = sc.calc_mode === 'DIRECT' ? 'TIME' : 'DIRECT'"
+                                  class="text-[10px] font-bold text-indigo-700 underline cursor-pointer shrink-0"
+                                >
+                                  {{ sc.calc_mode === 'DIRECT' ? 'Mins × ₹' : 'Direct ₹' }}
+                                </button>
+                              } @else if (sc.stage === 'HEAT_TREATMENT') {
+                                <button
+                                  type="button"
+                                  (click)="sc.calc_mode = sc.calc_mode === 'WEIGHT' ? 'DIRECT' : 'WEIGHT'"
+                                  class="text-[10px] font-bold text-amber-700 underline cursor-pointer shrink-0"
+                                >
+                                  {{ sc.calc_mode === 'WEIGHT' ? 'Direct ₹' : 'Wt × ₹/kg' }}
+                                </button>
+                              }
+                            </div>
+
+                            @if (sc.stage === 'CNC_QC' || sc.stage === 'VMC_QC') {
+                              @if (sc.calc_mode !== 'DIRECT') {
+                                <div class="grid grid-cols-2 gap-1.5">
+                                  <div>
+                                    <label class="block text-[10px] font-bold text-slate-500">Minutes</label>
+                                    <input type="number" min="0" step="any" [(ngModel)]="sc.mins" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                                  </div>
+                                  <div>
+                                    <label class="block text-[10px] font-bold text-slate-500">₹ / min</label>
+                                    <input type="number" min="0" step="any" [(ngModel)]="sc.rate_per_min" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                                  </div>
+                                </div>
+                              } @else {
+                                <div>
+                                  <label class="block text-[10px] font-bold text-slate-500">Direct Cost (₹)</label>
+                                  <input type="number" min="0" step="any" [(ngModel)]="sc.direct_cost" class="w-full px-2 py-1 border rounded-lg bg-white font-bold" />
+                                </div>
+                              }
+                            } @else if (sc.stage === 'HEAT_TREATMENT') {
+                              @if (sc.calc_mode === 'WEIGHT') {
+                                <div>
+                                  <label class="block text-[10px] font-bold text-slate-500">Rate (₹/kg × {{ item.raw_weight_kg || 0 }} kg)</label>
+                                  <input type="number" min="0" step="any" [(ngModel)]="sc.weight_rate_per_kg" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                                </div>
+                              } @else {
+                                <div>
+                                  <label class="block text-[10px] font-bold text-slate-500">Direct HT Cost (₹)</label>
+                                  <input type="number" min="0" step="any" [(ngModel)]="sc.direct_cost" class="w-full px-2 py-1 border rounded-lg bg-white font-bold" />
+                                </div>
+                              }
+                            } @else {
+                              <div>
+                                <label class="block text-[10px] font-bold text-slate-500">Cost (₹)</label>
+                                <input type="number" min="0" step="any" [(ngModel)]="sc.direct_cost" class="w-full px-2 py-1 border rounded-lg bg-white font-bold" />
+                              </div>
+                            }
+
+                            <div class="text-[10px] font-extrabold text-slate-700 text-right">
+                              = ₹{{ computeStepCost(sc, item.raw_weight_kg) | number: '1.0-2' }}
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Optional Extras: Other Ops (Grinding/Milling/Drilling/Welding), Bought-Out & Marking -->
+                        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                          <span class="font-extrabold text-slate-700 block">Other Ops / Grinding / Welding (₹)</span>
+                          <input type="number" min="0" step="any" [(ngModel)]="item.other_ops_cost" placeholder="0" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                        </div>
+
+                        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                          <span class="font-extrabold text-slate-700 block">Bought-Out Parts (₹, Opt)</span>
+                          <input type="number" min="0" step="any" [(ngModel)]="item.bought_out_cost" placeholder="Springs, nuts, seals..." class="w-full px-2 py-1 border rounded-lg bg-white" />
+                        </div>
+
+                        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                          <span class="font-extrabold text-slate-700 block">Marking Cost (₹)</span>
+                          <input type="number" min="0" step="any" [(ngModel)]="item.marking_cost" placeholder="0" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Editable Overheads & Profit Margin (%) Section -->
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Editable Overheads &amp; Profit Margin (%)</h3>
+                    <p class="text-[11px] text-slate-500">All percentages are flexible — change any value or set to 0% per quotation.</p>
+                  </div>
+                  <div class="flex gap-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      (click)="applyOverheadPreset('STANDARD')"
+                      class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                    >
+                      Standard Defaults
+                    </button>
+                    <button
+                      type="button"
+                      (click)="applyOverheadPreset('ZERO')"
+                      class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                    >
+                      Clear Overheads (0%)
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">RM Trans %</label>
+                    <input type="number" min="0" step="0.25" [(ngModel)]="estForm.overheads.rm_transport_pct" class="w-full px-2 py-1.5 border rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">RM Test %</label>
+                    <input type="number" min="0" step="0.25" [(ngModel)]="estForm.overheads.rm_testing_pct" class="w-full px-2 py-1.5 border rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Conv %</label>
+                    <input type="number" min="0" step="0.25" [(ngModel)]="estForm.overheads.rm_conversion_pct" class="w-full px-2 py-1.5 border rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Cutting %</label>
+                    <input type="number" min="0" step="0.25" [(ngModel)]="estForm.overheads.rm_cutting_pct" class="w-full px-2 py-1.5 border rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-rose-700 mb-1">Rejection %</label>
+                    <input type="number" min="0" step="0.5" [(ngModel)]="estForm.overheads.rejection_pct" class="w-full px-2 py-1.5 border border-rose-200 rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">FG Trans %</label>
+                    <input type="number" min="0" step="0.5" [(ngModel)]="estForm.overheads.fg_transport_pct" class="w-full px-2 py-1.5 border rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Packing %</label>
+                    <input type="number" min="0" step="0.25" [(ngModel)]="estForm.overheads.packing_pct" class="w-full px-2 py-1.5 border rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-extrabold text-emerald-700 mb-1">Profit %</label>
+                    <input type="number" min="0" step="1" [(ngModel)]="estForm.overheads.profit_margin_pct" class="w-full px-2 py-1.5 border-2 border-emerald-300 rounded-lg bg-white font-bold" />
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="flex justify-end gap-2 pt-2">
-              <button (click)="estimateTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
-              <button (click)="saveEstimation()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer">Calculate &amp; Save</button>
+
+            <!-- Live Commercial Summary Footer (With Manual Final Price Override!) -->
+            <div class="px-6 py-4 bg-slate-900 text-white border-t border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              <div class="flex flex-wrap items-center gap-5 text-xs">
+                <div>
+                  <span class="text-slate-400 block">Mfg Cost (Total)</span>
+                  <span class="text-sm font-bold text-slate-100">₹{{ live.totalCostInr | number: '1.0-2' }}</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 block">{{ estForm.quote_type === 'ASSEMBLY' ? 'Per Assembly' : 'Unit Price' }}</span>
+                  <span class="text-base font-extrabold text-emerald-400">₹{{ live.finalUnitInr | number: '1.0-2' }}</span>
+                  @if (estForm.currency !== 'INR') {
+                    <span class="ml-1.5 text-sky-300 font-bold">
+                      ({{ estForm.currency === 'USD' ? '$' : '€' }}{{ live.finalUnitForeign | number: '1.2-2' }})
+                    </span>
+                  }
+                </div>
+                <div>
+                  <span class="text-slate-400 block">Quoted Total ({{ estForm.quantity || 1 }} {{ estForm.quote_type === 'ASSEMBLY' ? 'Assy' : 'Pcs' }})</span>
+                  <span class="text-lg font-extrabold text-white">₹{{ live.finalTotalInr | number: '1.0-2' }}</span>
+                  @if (estForm.currency !== 'INR') {
+                    <span class="ml-1.5 text-sky-300 font-bold text-sm">
+                      ({{ estForm.currency === 'USD' ? '$' : '€' }}{{ live.finalTotalForeign | number: '1.2-2' }})
+                    </span>
+                  }
+                </div>
+                <div class="min-w-[175px]">
+                  <label class="text-[10px] font-bold text-amber-300 block mb-0.5">Final Price Override (₹, Optional)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    [(ngModel)]="estForm.manual_quoted_price"
+                    placeholder="Auto: ₹{{ live.calcTotalInr | number: '1.0-0' }}"
+                    class="w-full px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white text-xs font-bold placeholder:text-slate-400"
+                  />
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" (click)="estimateTarget.set(null)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold cursor-pointer">
+                  Cancel
+                </button>
+                <button type="button" (click)="saveEstimation()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-extrabold shadow-lg cursor-pointer">
+                  Calculate &amp; Save
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -691,15 +1141,40 @@ export class InquiriesComponent implements OnInit {
     min_stock_level: 20,
   };
 
-  createForm: any = { customer_id: '', company_name: '', mobile: '', email: '', part_name: '', part_number: '', material_grade: '', quantity: 10, notes: '' };
+  flowSteps = signal<any[]>([]);
+  private stepUidCounter = 0;
+
+  createForm: any = { quote_type: 'SINGLE_PART', customer_id: '', company_name: '', mobile: '', email: '', part_name: '', part_number: '', material_grade: '', quantity: 10, notes: '' };
   flowForm: any = this.defaultFlowForm();
-  estForm: any = { quantity: 10, rm_weight_kg: 20, rm_rate_per_kg: 145, heat_treatment_cost: 0, rusting_cost: 0, cnc_hours: 4, cnc_rate: 850, vmc_hours: 4, vmc_rate: 1200, coating_cost: 0, marking_cost: 500, profit_margin_pct: 20 };
+  estForm: any = { quote_type: 'SINGLE_PART', quantity: 1, currency: 'INR', exchange_rate: 1, overheads: this.defaultOverheads('STANDARD'), manual_quoted_price: '', items: [] };
   convertForm: any = {
     customer_po_no: '',
     due_date: '',
     priority: 'Normal',
     ...this.defaultFlowForm(),
   };
+
+  private stageDefaultName(stage: string): string {
+    switch (stage) {
+      case 'HEAT_TREATMENT':
+        return 'Heat Treatment';
+      case 'RUSTING':
+        return 'Rusting';
+      case 'CNC_QC':
+        return 'CNC';
+      case 'VMC_QC':
+        return 'VMC';
+      case 'COATING':
+        return 'Coating';
+      default:
+        return stage;
+    }
+  }
+
+  private nextStepUid(stage: string): string {
+    this.stepUidCounter += 1;
+    return `step_${Date.now()}_${this.stepUidCounter}_${stage.toLowerCase()}`;
+  }
 
   private defaultFlowForm(saved?: any, est?: any): any {
     const seq = Array.isArray(saved?.process_sequence) && saved.process_sequence.length
@@ -770,6 +1245,62 @@ export class InquiriesComponent implements OnInit {
     return seq.filter((key) => this.isFlowKeySelected(flow, key));
   }
 
+  getFlowSteps(flow: any): any[] {
+    if (!flow) return [];
+    if (Array.isArray(flow.steps) && flow.steps.length > 0) {
+      return flow.steps.map((s: any, idx: number) => ({
+        step_no: s.step_no || idx + 1,
+        uid: s.uid || `step_${idx + 1}_${String(s.stage || 'proc').toLowerCase()}`,
+        stage: s.stage,
+        label: s.label || `${this.stageDefaultName(s.stage)} #${idx + 1}`,
+        mode: s.mode || (s.stage === 'COATING' ? 'VENDOR' : 'IN_HOUSE'),
+        sub_type:
+          s.sub_type ||
+          (s.stage === 'RUSTING' ? 'Anti-Rust Oil Dip' : s.stage === 'COATING' ? 'Black Oxide' : null),
+        vendor_id: s.vendor_id ?? '',
+        department: s.department ?? '',
+      }));
+    }
+    return this.orderedSelectedFlowKeys(flow).map((stage, idx) => ({
+      step_no: idx + 1,
+      uid: `legacy_${idx + 1}_${stage.toLowerCase()}`,
+      stage,
+      label: `${this.stageDefaultName(stage)} #1`,
+      mode:
+        stage === 'HEAT_TREATMENT'
+          ? flow.heat_treatment_mode || 'IN_HOUSE'
+          : stage === 'RUSTING'
+            ? flow.rusting_mode || 'IN_HOUSE'
+            : stage === 'COATING'
+              ? flow.coating_mode || 'VENDOR'
+              : 'IN_HOUSE',
+      sub_type:
+        stage === 'RUSTING'
+          ? flow.rusting_type || 'Anti-Rust Oil Dip'
+          : stage === 'COATING'
+            ? flow.coating_type && flow.coating_type !== 'None'
+              ? flow.coating_type
+              : 'Black Oxide'
+            : null,
+      vendor_id:
+        stage === 'HEAT_TREATMENT'
+          ? flow.heat_treatment_vendor_id ?? ''
+          : stage === 'RUSTING'
+            ? flow.rusting_vendor_id ?? ''
+            : stage === 'COATING'
+              ? flow.coating_vendor_id ?? ''
+              : '',
+      department:
+        stage === 'HEAT_TREATMENT'
+          ? flow.heat_treatment_department ?? ''
+          : stage === 'RUSTING'
+            ? flow.rusting_department ?? ''
+            : stage === 'COATING'
+              ? flow.coating_department ?? ''
+              : '',
+    }));
+  }
+
   flowBadgeClass(key: string): string {
     switch (key) {
       case 'HEAT_TREATMENT':
@@ -785,6 +1316,69 @@ export class InquiriesComponent implements OnInit {
       default:
         return 'bg-slate-100 text-slate-700';
     }
+  }
+
+  flowCardBorderClass(stage: string): string {
+    switch (stage) {
+      case 'CNC_QC':
+        return 'border-indigo-200 bg-indigo-50/40';
+      case 'VMC_QC':
+        return 'border-violet-200 bg-violet-50/40';
+      case 'HEAT_TREATMENT':
+        return 'border-amber-200 bg-amber-50/40';
+      case 'RUSTING':
+        return 'border-orange-200 bg-orange-50/40';
+      case 'COATING':
+        return 'border-emerald-200 bg-emerald-50/40';
+      default:
+        return 'border-slate-200 bg-slate-50/40';
+    }
+  }
+
+  addFlowStep(stage: string): void {
+    const existing = this.flowSteps();
+    const count = existing.filter((s) => s.stage === stage).length;
+    const newStep = {
+      step_no: existing.length + 1,
+      uid: this.nextStepUid(stage),
+      stage,
+      label: `${this.stageDefaultName(stage)} #${count + 1}`,
+      mode: stage === 'COATING' ? 'VENDOR' : 'IN_HOUSE',
+      sub_type:
+        stage === 'RUSTING' ? 'Anti-Rust Oil Dip' : stage === 'COATING' ? 'Black Oxide' : null,
+      vendor_id: '',
+      department: '',
+    };
+    this.flowSteps.set([...existing, newStep]);
+  }
+
+  duplicateFlowStep(index: number): void {
+    const existing = [...this.flowSteps()];
+    const src = existing[index];
+    if (!src) return;
+    const count = existing.filter((s) => s.stage === src.stage).length;
+    const clone = {
+      ...src,
+      uid: this.nextStepUid(src.stage),
+      label: `${this.stageDefaultName(src.stage)} #${count + 1}`,
+    };
+    existing.splice(index + 1, 0, clone);
+    this.flowSteps.set(existing.map((s, idx) => ({ ...s, step_no: idx + 1 })));
+  }
+
+  removeFlowStep(index: number): void {
+    const existing = [...this.flowSteps()];
+    existing.splice(index, 1);
+    this.flowSteps.set(existing.map((s, idx) => ({ ...s, step_no: idx + 1 })));
+  }
+
+  moveFlowStep(index: number, delta: number): void {
+    const next = index + delta;
+    const list = [...this.flowSteps()];
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
+    this.flowSteps.set(list.map((s, idx) => ({ ...s, step_no: idx + 1 })));
   }
 
   moveFlowProcess(index: number, delta: number): void {
@@ -825,7 +1419,18 @@ export class InquiriesComponent implements OnInit {
   }
 
   openCreateModal(): void {
-    this.createForm = { customer_id: '', company_name: '', mobile: '', email: '', part_name: '', part_number: '', material_grade: '', quantity: 10, notes: '' };
+    this.createForm = {
+      quote_type: 'SINGLE_PART',
+      customer_id: '',
+      company_name: '',
+      mobile: '',
+      email: '',
+      part_name: '',
+      part_number: '',
+      material_grade: '',
+      quantity: 10,
+      notes: '',
+    };
     this.showCreateModal.set(true);
   }
 
@@ -847,26 +1452,69 @@ export class InquiriesComponent implements OnInit {
 
   openFlowModal(inq: any): void {
     this.flowForm = this.defaultFlowForm(inq.process_flow, inq.latest_estimation);
+    const initialSteps = inq.process_flow
+      ? this.getFlowSteps(inq.process_flow)
+      : this.getFlowSteps(this.flowForm);
+    this.flowSteps.set(
+      initialSteps.length > 0
+        ? initialSteps.map((s) => ({ ...s }))
+        : [
+            {
+              step_no: 1,
+              uid: this.nextStepUid('CNC_QC'),
+              stage: 'CNC_QC',
+              label: 'CNC #1',
+              mode: 'IN_HOUSE',
+              sub_type: null,
+              vendor_id: '',
+              department: '',
+            },
+            {
+              step_no: 2,
+              uid: this.nextStepUid('VMC_QC'),
+              stage: 'VMC_QC',
+              label: 'VMC #1',
+              mode: 'IN_HOUSE',
+              sub_type: null,
+              vendor_id: '',
+              department: '',
+            },
+          ]
+    );
     this.flowTarget.set(inq);
   }
 
   saveFlow(openCostSheetAfter: boolean): void {
     const target = this.flowTarget();
     if (!target) return;
-    if (!this.flowForm.cnc_required && !this.flowForm.vmc_required) {
-      this.notify.error('Please select at least one of CNC or VMC in the Job Card Process Flow.');
+    const steps = this.flowSteps();
+    if (!steps.length) {
+      this.notify.error('Please add at least one manufacturing process step to the Job Card Process Flow.');
       return;
     }
 
-    const payload = { ...this.flowForm };
-    if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
-    if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
-    if (!payload.coating_vendor_id) delete payload.coating_vendor_id;
+    const payload = {
+      steps: steps.map((s, idx) => ({
+        step_no: idx + 1,
+        uid: s.uid || this.nextStepUid(s.stage),
+        stage: s.stage,
+        label: String(s.label || '').trim() || `${this.stageDefaultName(s.stage)} #${idx + 1}`,
+        mode: s.mode || (s.stage === 'COATING' ? 'VENDOR' : 'IN_HOUSE'),
+        sub_type:
+          s.stage === 'RUSTING'
+            ? s.sub_type || 'Anti-Rust Oil Dip'
+            : s.stage === 'COATING'
+              ? s.sub_type || 'Black Oxide'
+              : null,
+        vendor_id: s.mode === 'VENDOR' && s.vendor_id ? Number(s.vendor_id) : null,
+        department: s.mode === 'IN_HOUSE' && s.department ? String(s.department).trim() : null,
+      })),
+    };
 
     this.api.patch<any>(`inquiries/${target.id}/process-flow`, payload).subscribe({
       next: (res) => {
         const updated = res?.inquiry || { ...target, process_flow: payload };
-        this.notify.success(`Process Flow saved for ${updated.inquiry_code}`);
+        this.notify.success(`Process Flow saved (${steps.length} steps) for ${updated.inquiry_code}`);
         this.flowTarget.set(null);
         this.inquiries.update((list) =>
           list.map((item) => (item.id === updated.id ? updated : item))
@@ -882,6 +1530,371 @@ export class InquiriesComponent implements OnInit {
   editFlowFromCostSheet(target: any): void {
     this.estimateTarget.set(null);
     this.openFlowModal(target);
+  }
+
+  private defaultOverheads(preset: 'STANDARD' | 'ZERO' = 'STANDARD'): any {
+    if (preset === 'ZERO') {
+      return {
+        rm_transport_pct: 0,
+        rm_testing_pct: 0,
+        rm_conversion_pct: 0,
+        rm_cutting_pct: 0,
+        rejection_pct: 0,
+        fg_transport_pct: 0,
+        packing_pct: 0,
+        profit_margin_pct: 20,
+      };
+    }
+    return {
+      rm_transport_pct: 2,
+      rm_testing_pct: 1,
+      rm_conversion_pct: 0.25,
+      rm_cutting_pct: 1,
+      rejection_pct: 10,
+      fg_transport_pct: 3,
+      packing_pct: 1.5,
+      profit_margin_pct: 20,
+    };
+  }
+
+  computeStepCost(sc: any, rawWeightKg: any): number {
+    if (!sc) return 0;
+    const rawWt = Math.max(0, Number(rawWeightKg || 0));
+    if (sc.stage === 'CNC_QC' || sc.stage === 'VMC_QC') {
+      return sc.calc_mode === 'DIRECT'
+        ? this.round2(Math.max(0, Number(sc.direct_cost || 0)))
+        : this.round2(Math.max(0, Number(sc.mins || 0)) * Math.max(0, Number(sc.rate_per_min || 0)));
+    }
+    if (sc.stage === 'HEAT_TREATMENT') {
+      return sc.calc_mode === 'WEIGHT'
+        ? this.round2(rawWt * Math.max(0, Number(sc.weight_rate_per_kg || 0)))
+        : this.round2(Math.max(0, Number(sc.direct_cost || 0)));
+    }
+    return this.round2(Math.max(0, Number(sc.direct_cost || 0)));
+  }
+
+  private buildStepCostsForItem(flow: any, existingStepCosts?: any[], legacySeed?: any): any[] {
+    const steps = this.getFlowSteps(flow);
+    const existingList = Array.isArray(existingStepCosts) ? existingStepCosts : [];
+    const byUid = new Map<string, any>();
+    const byStageBuckets = new Map<string, any[]>();
+    for (const sc of existingList) {
+      if (sc?.uid) byUid.set(String(sc.uid), sc);
+      const st = String(sc?.stage || '');
+      if (!byStageBuckets.has(st)) byStageBuckets.set(st, []);
+      byStageBuckets.get(st)!.push(sc);
+    }
+
+    const stageSeenCount: Record<string, number> = {};
+    return steps.map((step, idx) => {
+      const stage = String(step.stage || '');
+      const occ = stageSeenCount[stage] || 0;
+      stageSeenCount[stage] = occ + 1;
+
+      const matched =
+        byUid.get(String(step.uid)) ||
+        (byStageBuckets.get(stage) ? byStageBuckets.get(stage)![occ] : null) ||
+        null;
+
+      if (matched) {
+        return {
+          step_no: idx + 1,
+          uid: step.uid,
+          stage,
+          label: step.label || `${this.stageDefaultName(stage)} #${occ + 1}`,
+          calc_mode:
+            stage === 'CNC_QC' || stage === 'VMC_QC'
+              ? matched.calc_mode === 'DIRECT'
+                ? 'DIRECT'
+                : 'TIME'
+              : stage === 'HEAT_TREATMENT'
+                ? matched.calc_mode === 'WEIGHT'
+                  ? 'WEIGHT'
+                  : 'DIRECT'
+                : 'DIRECT',
+          mins: Number(matched.mins ?? (stage === 'CNC_QC' || stage === 'VMC_QC' ? 30 : 0)),
+          rate_per_min: Number(matched.rate_per_min ?? (stage === 'CNC_QC' ? 6 : stage === 'VMC_QC' ? 13.33 : 0)),
+          weight_rate_per_kg: Number(matched.weight_rate_per_kg ?? (stage === 'HEAT_TREATMENT' ? 50 : 0)),
+          direct_cost: Number(matched.direct_cost ?? 0),
+        };
+      }
+
+      // First occurrence can inherit legacy flat fields if opening an older quotation
+      const useLegacy = occ === 0 && legacySeed;
+      if (stage === 'CNC_QC') {
+        return {
+          step_no: idx + 1,
+          uid: step.uid,
+          stage,
+          label: step.label || `CNC #${occ + 1}`,
+          calc_mode: useLegacy && legacySeed.cnc_mode === 'DIRECT' ? 'DIRECT' : 'TIME',
+          mins: Number(useLegacy ? legacySeed.cnc_mins ?? 30 : 30),
+          rate_per_min: Number(useLegacy ? legacySeed.cnc_rate_per_min ?? 6 : 6),
+          weight_rate_per_kg: 0,
+          direct_cost: Number(useLegacy ? legacySeed.direct_cnc_cost ?? 0 : 0),
+        };
+      }
+      if (stage === 'VMC_QC') {
+        return {
+          step_no: idx + 1,
+          uid: step.uid,
+          stage,
+          label: step.label || `VMC #${occ + 1}`,
+          calc_mode: useLegacy && legacySeed.vmc_mode === 'DIRECT' ? 'DIRECT' : 'TIME',
+          mins: Number(useLegacy ? legacySeed.vmc_mins ?? 30 : 30),
+          rate_per_min: Number(useLegacy ? legacySeed.vmc_rate_per_min ?? 13.33 : 13.33),
+          weight_rate_per_kg: 0,
+          direct_cost: Number(useLegacy ? legacySeed.direct_vmc_cost ?? 0 : 0),
+        };
+      }
+      if (stage === 'HEAT_TREATMENT') {
+        return {
+          step_no: idx + 1,
+          uid: step.uid,
+          stage,
+          label: step.label || `Heat Treatment #${occ + 1}`,
+          calc_mode: useLegacy ? (legacySeed.ht_mode === 'DIRECT' ? 'DIRECT' : 'WEIGHT') : 'WEIGHT',
+          mins: 0,
+          rate_per_min: 0,
+          weight_rate_per_kg: Number(useLegacy ? legacySeed.ht_rate_per_kg ?? 50 : 50),
+          direct_cost: Number(useLegacy ? legacySeed.direct_ht_cost ?? 0 : 0),
+        };
+      }
+      if (stage === 'RUSTING') {
+        return {
+          step_no: idx + 1,
+          uid: step.uid,
+          stage,
+          label: step.label || `Rusting #${occ + 1}`,
+          calc_mode: 'DIRECT',
+          mins: 0,
+          rate_per_min: 0,
+          weight_rate_per_kg: 0,
+          direct_cost: Number(useLegacy ? legacySeed.rusting_cost ?? 0 : 0),
+        };
+      }
+      return {
+        step_no: idx + 1,
+        uid: step.uid,
+        stage,
+        label: step.label || `${this.stageDefaultName(stage)} #${occ + 1}`,
+        calc_mode: 'DIRECT',
+        mins: 0,
+        rate_per_min: 0,
+        weight_rate_per_kg: 0,
+        direct_cost: Number(useLegacy ? legacySeed.coating_cost ?? 0 : 0),
+      };
+    });
+  }
+
+  private createCostItem(seed?: any, flow?: any): any {
+    const activeFlow = flow ?? this.estimateTarget()?.process_flow ?? null;
+    return {
+      part_name: seed?.part_name || '',
+      part_number: seed?.part_number || '',
+      drawing_no: seed?.drawing_no || '',
+      material_grade: seed?.material_grade || '',
+      material_shape: seed?.material_shape || 'Round Bar',
+      size_text: seed?.size_text || '',
+      qty_per_assembly: Number(seed?.qty_per_assembly || 1),
+      rm_mode: seed?.rm_mode === 'DIRECT' ? 'DIRECT' : 'WEIGHT',
+      raw_weight_kg: Number(seed?.raw_weight_kg ?? 2),
+      rm_rate_per_kg: Number(seed?.rm_rate_per_kg ?? 200),
+      scrap_weight_kg: Number(seed?.scrap_weight_kg ?? 0),
+      scrap_rate_per_kg: Number(seed?.scrap_rate_per_kg ?? 0),
+      direct_rm_cost: Number(seed?.direct_rm_cost ?? 0),
+      cnc_mode: seed?.cnc_mode === 'DIRECT' ? 'DIRECT' : 'TIME',
+      cnc_mins: Number(seed?.cnc_mins ?? 30),
+      cnc_rate_per_min: Number(seed?.cnc_rate_per_min ?? 6),
+      direct_cnc_cost: Number(seed?.direct_cnc_cost ?? 0),
+      vmc_mode: seed?.vmc_mode === 'DIRECT' ? 'DIRECT' : 'TIME',
+      vmc_mins: Number(seed?.vmc_mins ?? 30),
+      vmc_rate_per_min: Number(seed?.vmc_rate_per_min ?? 13.33),
+      direct_vmc_cost: Number(seed?.direct_vmc_cost ?? 0),
+      ht_mode: seed?.ht_mode === 'WEIGHT' ? 'WEIGHT' : 'DIRECT',
+      ht_rate_per_kg: Number(seed?.ht_rate_per_kg ?? 50),
+      direct_ht_cost: Number(seed?.direct_ht_cost ?? 0),
+      rusting_cost: Number(seed?.rusting_cost ?? 0),
+      coating_cost: Number(seed?.coating_cost ?? 0),
+      step_costs: this.buildStepCostsForItem(activeFlow, seed?.step_costs, seed),
+      other_ops_cost: Number(seed?.other_ops_cost ?? 0),
+      bought_out_cost: Number(seed?.bought_out_cost ?? 0),
+      marking_cost: Number(seed?.marking_cost ?? 0),
+    };
+  }
+
+  switchQuoteType(mode: 'SINGLE_PART' | 'ASSEMBLY'): void {
+    this.estForm.quote_type = mode;
+    if (mode === 'SINGLE_PART' && this.estForm.items.length > 1) {
+      this.estForm.items = [this.estForm.items[0]];
+      this.estForm.items[0].qty_per_assembly = 1;
+    } else if (mode === 'ASSEMBLY' && this.estForm.items.length === 0) {
+      this.addCostItem();
+    }
+  }
+
+  addCostItem(): void {
+    const target = this.estimateTarget();
+    this.estForm.items.push(
+      this.createCostItem(
+        {
+          part_name: `Sub-Part ${this.estForm.items.length + 1}`,
+          material_grade: target?.material_grade || '',
+          raw_weight_kg: 1,
+          rm_rate_per_kg: 200,
+          cnc_mins: 20,
+          vmc_mins: 20,
+        },
+        target?.process_flow
+      )
+    );
+  }
+
+  removeCostItem(index: number): void {
+    if (this.estForm.items.length <= 1) return;
+    this.estForm.items.splice(index, 1);
+  }
+
+  onCurrencyChange(curr: string): void {
+    if (curr === 'INR') {
+      this.estForm.exchange_rate = 1;
+    } else if (curr === 'USD' && (!this.estForm.exchange_rate || Number(this.estForm.exchange_rate) <= 1)) {
+      this.estForm.exchange_rate = 84;
+    } else if (curr === 'EUR' && (!this.estForm.exchange_rate || Number(this.estForm.exchange_rate) <= 1)) {
+      this.estForm.exchange_rate = 90;
+    }
+  }
+
+  applyOverheadPreset(preset: 'STANDARD' | 'ZERO'): void {
+    this.estForm.overheads = this.defaultOverheads(preset);
+  }
+
+  private round2(v: number): number {
+    return Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+  }
+
+  computeItemCost(item: any, flow: any) {
+    const ovh = this.estForm?.overheads || this.defaultOverheads('STANDARD');
+    const allowHt = flow ? Boolean(flow.heat_treatment_required) : true;
+    const allowRust = flow ? Boolean(flow.rusting_required) : true;
+    const allowCnc = flow ? flow.cnc_required !== false : true;
+    const allowVmc = flow ? flow.vmc_required !== false : true;
+    const allowCoat = flow ? Boolean(flow.coating_required) : true;
+
+    const rawWt = Math.max(0, Number(item.raw_weight_kg || 0));
+    const rmRate = Math.max(0, Number(item.rm_rate_per_kg || 0));
+    const scrapWt = Math.max(0, Number(item.scrap_weight_kg || 0));
+    const scrapRate = Math.max(0, Number(item.scrap_rate_per_kg || 0));
+
+    const netRm =
+      item.rm_mode === 'DIRECT'
+        ? this.round2(Math.max(0, Number(item.direct_rm_cost || 0)))
+        : this.round2(Math.max(0, rawWt * rmRate - scrapWt * scrapRate));
+
+    const rmAddons = this.round2(
+      (netRm * Math.max(0, Number(ovh.rm_transport_pct || 0))) / 100 +
+        (netRm * Math.max(0, Number(ovh.rm_testing_pct || 0))) / 100 +
+        (netRm * Math.max(0, Number(ovh.rm_conversion_pct || 0))) / 100 +
+        (netRm * Math.max(0, Number(ovh.rm_cutting_pct || 0))) / 100
+    );
+
+    let cncCost = 0;
+    let vmcCost = 0;
+    let htCost = 0;
+    let rustCost = 0;
+    let coatCost = 0;
+
+    if (Array.isArray(item.step_costs) && item.step_costs.length > 0) {
+      for (const sc of item.step_costs) {
+        const c = this.computeStepCost(sc, rawWt);
+        if (sc.stage === 'CNC_QC') cncCost = this.round2(cncCost + c);
+        else if (sc.stage === 'VMC_QC') vmcCost = this.round2(vmcCost + c);
+        else if (sc.stage === 'HEAT_TREATMENT') htCost = this.round2(htCost + c);
+        else if (sc.stage === 'RUSTING') rustCost = this.round2(rustCost + c);
+        else if (sc.stage === 'COATING') coatCost = this.round2(coatCost + c);
+      }
+    } else {
+      cncCost = allowCnc
+        ? item.cnc_mode === 'DIRECT'
+          ? this.round2(Math.max(0, Number(item.direct_cnc_cost || 0)))
+          : this.round2(Math.max(0, Number(item.cnc_mins || 0)) * Math.max(0, Number(item.cnc_rate_per_min || 0)))
+        : 0;
+
+      vmcCost = allowVmc
+        ? item.vmc_mode === 'DIRECT'
+          ? this.round2(Math.max(0, Number(item.direct_vmc_cost || 0)))
+          : this.round2(Math.max(0, Number(item.vmc_mins || 0)) * Math.max(0, Number(item.vmc_rate_per_min || 0)))
+        : 0;
+
+      htCost = allowHt
+        ? item.ht_mode === 'WEIGHT'
+          ? this.round2(rawWt * Math.max(0, Number(item.ht_rate_per_kg || 0)))
+          : this.round2(Math.max(0, Number(item.direct_ht_cost || 0)))
+        : 0;
+
+      rustCost = allowRust ? this.round2(Math.max(0, Number(item.rusting_cost || 0))) : 0;
+      coatCost = allowCoat ? this.round2(Math.max(0, Number(item.coating_cost || 0))) : 0;
+    }
+
+    const otherOps = this.round2(Math.max(0, Number(item.other_ops_cost || 0)));
+    const marking = this.round2(Math.max(0, Number(item.marking_cost || 0)));
+    const boughtOut = this.round2(Math.max(0, Number(item.bought_out_cost || 0)));
+
+    const baseCost = this.round2(netRm + rmAddons + cncCost + vmcCost + htCost + rustCost + coatCost + otherOps + marking);
+    const rej = this.round2((baseCost * Math.max(0, Number(ovh.rejection_pct || 0))) / 100);
+    const fgTrans = this.round2(((baseCost + rej) * Math.max(0, Number(ovh.fg_transport_pct || 0))) / 100);
+    const pack = this.round2(((baseCost + rej + fgTrans) * Math.max(0, Number(ovh.packing_pct || 0))) / 100);
+    const mfgBeforeProfit = this.round2(baseCost + rej + fgTrans + pack);
+    const profit = this.round2((mfgBeforeProfit * Math.max(0, Number(ovh.profit_margin_pct || 0))) / 100);
+
+    const unitRate = this.round2(mfgBeforeProfit + profit + boughtOut);
+    const qtyPerAssy = this.estForm.quote_type === 'ASSEMBLY' ? Math.max(1, Number(item.qty_per_assembly || 1)) : 1;
+    const lineTotal = this.round2(unitRate * qtyPerAssy);
+
+    return {
+      netRm,
+      cncCost,
+      vmcCost,
+      htCost,
+      mfgBeforeProfit: this.round2(mfgBeforeProfit + boughtOut),
+      unitRate,
+      lineTotal,
+    };
+  }
+
+  getLiveCostSummary() {
+    const target = this.estimateTarget();
+    const flow = target?.process_flow || null;
+    const qty = Math.max(1, Number(this.estForm?.quantity || 1));
+    const items: any[] = Array.isArray(this.estForm?.items) ? this.estForm.items : [];
+
+    let perUnitMfgCost = 0;
+    let calcUnitInr = 0;
+    for (const item of items) {
+      const c = this.computeItemCost(item, flow);
+      const qpa = this.estForm.quote_type === 'ASSEMBLY' ? Math.max(1, Number(item.qty_per_assembly || 1)) : 1;
+      perUnitMfgCost += c.mfgBeforeProfit * qpa;
+      calcUnitInr += c.lineTotal;
+    }
+
+    const totalCostInr = this.round2(perUnitMfgCost * qty);
+    const calcTotalInr = this.round2(calcUnitInr * qty);
+    const manualRaw =
+      this.estForm?.manual_quoted_price !== '' && this.estForm?.manual_quoted_price != null
+        ? Number(this.estForm.manual_quoted_price)
+        : null;
+    const finalTotalInr = manualRaw != null && !Number.isNaN(manualRaw) && manualRaw > 0 ? this.round2(manualRaw) : calcTotalInr;
+    const finalUnitInr = this.round2(finalTotalInr / qty);
+    const ex = this.estForm?.currency === 'INR' ? 1 : Math.max(0.0001, Number(this.estForm?.exchange_rate || 1));
+
+    return {
+      totalCostInr,
+      calcTotalInr,
+      finalUnitInr,
+      finalTotalInr,
+      finalUnitForeign: this.round2(finalUnitInr / ex),
+      finalTotalForeign: this.round2(finalTotalInr / ex),
+    };
   }
 
   openEstimateModal(inq: any): void {
@@ -904,19 +1917,48 @@ export class InquiriesComponent implements OnInit {
 
     const flow = inq.process_flow;
     const est = inq.latest_estimation;
+    const bd = est?.cost_breakdown;
+    const savedItems =
+      Array.isArray(bd?.items) && bd.items.length
+        ? bd.items.map((it: any) => this.createCostItem(it, flow))
+        : null;
+
+    const quoteType =
+      bd?.quote_type || (savedItems && savedItems.length > 1 ? 'ASSEMBLY' : inq.quote_type || 'SINGLE_PART');
+
+    const initialItems = savedItems || [
+      this.createCostItem(
+        {
+          part_name: inq.part_name || 'Part 1',
+          part_number: inq.part_number || '',
+          drawing_no: inq.part_number || '',
+          material_grade: inq.material_grade || '',
+          qty_per_assembly: 1,
+          raw_weight_kg: est ? Number((Number(est.rm_weight_kg || 0) / Math.max(1, Number(est.quantity || 1))).toFixed(3)) : 2,
+          rm_rate_per_kg: est?.rm_rate_per_kg || 200,
+          cnc_mins: flow.cnc_required !== false ? (est?.cnc_hours ? Math.round((Number(est.cnc_hours) * 60) / Math.max(1, Number(est.quantity || 1))) : 30) : 0,
+          cnc_rate_per_min: 6,
+          vmc_mins: flow.vmc_required !== false ? (est?.vmc_hours ? Math.round((Number(est.vmc_hours) * 60) / Math.max(1, Number(est.quantity || 1))) : 30) : 0,
+          vmc_rate_per_min: 13.33,
+          ht_mode: 'WEIGHT',
+          ht_rate_per_kg: 50,
+          direct_ht_cost: flow.heat_treatment_required ? Number(est?.heat_treatment_cost || 0) : 0,
+          rusting_cost: flow.rusting_required ? Number(est?.rusting_cost || 0) : 0,
+          coating_cost: flow.coating_required ? Number(est?.coating_cost || 0) : 0,
+          marking_cost: est ? Number((Number(est.marking_cost || 0) / Math.max(1, Number(est.quantity || 1))).toFixed(2)) : 0,
+        },
+        flow
+      ),
+    ];
+
     this.estForm = {
-      quantity: inq.quantity || 10,
-      rm_weight_kg: est?.rm_weight_kg ?? 20,
-      rm_rate_per_kg: est?.rm_rate_per_kg ?? 145,
-      heat_treatment_cost: flow.heat_treatment_required ? (est?.heat_treatment_cost ?? 2000) : 0,
-      rusting_cost: flow.rusting_required ? (est?.rusting_cost ?? 1000) : 0,
-      cnc_hours: flow.cnc_required !== false ? (est?.cnc_hours || 4) : 0,
-      cnc_rate: flow.cnc_required !== false ? (est?.cnc_rate || 850) : 0,
-      vmc_hours: flow.vmc_required !== false ? (est?.vmc_hours || 4) : 0,
-      vmc_rate: flow.vmc_required !== false ? (est?.vmc_rate || 1200) : 0,
-      coating_cost: flow.coating_required ? (est?.coating_cost ?? 1500) : 0,
-      marking_cost: est?.marking_cost ?? 500,
-      profit_margin_pct: est?.profit_margin_pct ?? 20,
+      quote_type: quoteType,
+      quantity: est?.quantity || inq.quantity || 1,
+      currency: bd?.currency || est?.currency || 'INR',
+      exchange_rate: bd?.exchange_rate || est?.exchange_rate || 1,
+      overheads: bd?.overheads ? { ...this.defaultOverheads('STANDARD'), ...bd.overheads } : this.defaultOverheads('STANDARD'),
+      manual_quoted_price: bd?.manual_quoted_price ?? '',
+      items: initialItems,
     };
     this.estimateTarget.set(inq);
   }
@@ -924,25 +1966,39 @@ export class InquiriesComponent implements OnInit {
   saveEstimation(): void {
     const target = this.estimateTarget();
     if (!target) return;
-    const flow = target.process_flow || {};
+    if (!this.estForm.items?.length) {
+      this.notify.error('Please add at least one part to the Cost Sheet.');
+      return;
+    }
+
     const payload = {
-      ...this.estForm,
       inquiry_id: target.id,
-      heat_treatment_cost: flow.heat_treatment_required ? Number(this.estForm.heat_treatment_cost || 0) : 0,
-      rusting_cost: flow.rusting_required ? Number(this.estForm.rusting_cost || 0) : 0,
-      cnc_hours: flow.cnc_required !== false ? Number(this.estForm.cnc_hours || 0) : 0,
-      cnc_rate: flow.cnc_required !== false ? Number(this.estForm.cnc_rate || 0) : 0,
-      vmc_hours: flow.vmc_required !== false ? Number(this.estForm.vmc_hours || 0) : 0,
-      vmc_rate: flow.vmc_required !== false ? Number(this.estForm.vmc_rate || 0) : 0,
-      coating_cost: flow.coating_required ? Number(this.estForm.coating_cost || 0) : 0,
+      quote_type: this.estForm.quote_type,
+      quantity: Math.max(1, Number(this.estForm.quantity || 1)),
+      currency: this.estForm.currency || 'INR',
+      exchange_rate: this.estForm.currency === 'INR' ? 1 : Number(this.estForm.exchange_rate || 1),
+      overheads: { ...this.estForm.overheads },
+      manual_quoted_price:
+        this.estForm.manual_quoted_price !== '' && this.estForm.manual_quoted_price != null
+          ? Number(this.estForm.manual_quoted_price)
+          : null,
+      items: this.estForm.items.map((it: any) => ({
+        ...it,
+        step_costs: Array.isArray(it.step_costs) ? it.step_costs.map((sc: any) => ({ ...sc })) : [],
+      })),
     };
+
     this.api.post<any>('inquiries/estimations', payload).subscribe({
       next: () => {
-        this.notify.success('CNC/VMC Cost Sheet saved');
+        this.notify.success(
+          this.estForm.quote_type === 'ASSEMBLY'
+            ? 'Multi-Part Assembly Cost Sheet saved!'
+            : '1-Part Cost Sheet saved!'
+        );
         this.estimateTarget.set(null);
         this.loadInquiries();
       },
-      error: (err) => this.notify.error(err.error?.error || 'Failed to calculate estimation'),
+      error: (err) => this.notify.error(err.error?.error || 'Failed to save cost sheet'),
     });
   }
 

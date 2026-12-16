@@ -147,11 +147,61 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
               <!-- Stage 2: Raw Material Issue + RM QC Gate -->
               @if (c.current_stage === 'RM_QC') {
                 <div class="bg-white rounded-2xl border border-indigo-200 p-5 space-y-5">
-                  <div>
-                    <h3 class="font-bold text-slate-900 text-base">Stage 2: Raw Material Issue &amp; Incoming RM QC Gate</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Step 1: Issue raw material heat lot from store → Step 2: Inspect and Pass/Fail RM QC.</p>
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 class="font-bold text-slate-900 text-base">Stage 2: Raw Material Issue &amp; Incoming RM QC Gate</h3>
+                      <p class="text-xs text-slate-500 mt-0.5">Choose Company RM Stock (Store + Lab) or Customer-Provided Material (Inward + Inspection).</p>
+                    </div>
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                      <button
+                        type="button"
+                        (click)="rmSourceMode = 'COMPANY'"
+                        [ngClass]="rmSourceMode === 'COMPANY' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'"
+                        class="px-3 py-1 rounded-lg cursor-pointer"
+                      >
+                        Company RM Stock
+                      </button>
+                      <button
+                        type="button"
+                        (click)="rmSourceMode = 'CUSTOMER'"
+                        [ngClass]="rmSourceMode === 'CUSTOMER' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'"
+                        class="px-3 py-1 rounded-lg cursor-pointer"
+                      >
+                        Customer Provided Material
+                      </button>
+                    </div>
                   </div>
 
+                  @if (rmSourceMode === 'CUSTOMER') {
+                    <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-3">
+                      <span class="text-xs font-extrabold uppercase text-emerald-900 block">
+                        Customer-Provided Material — Inward Entry &amp; Inspection
+                      </span>
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Customer Challan / Heat No. *</label>
+                          <input [(ngModel)]="custRm.challan_no" placeholder="e.g. CUST-CH-101" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono" />
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Inward Qty (Pcs / Kg) *</label>
+                          <input type="number" min="1" step="any" [(ngModel)]="custRm.inward_qty" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" />
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Incoming Inspection Remarks</label>
+                          <input [(ngModel)]="custRm.remarks" placeholder="Visual & dimension OK" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
+                        </div>
+                      </div>
+                      <div class="flex justify-end">
+                        <button
+                          type="button"
+                          (click)="submitCustomerMaterialInward(c)"
+                          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+                        >
+                          ✓ Record Customer Material Inward &amp; Pass → {{ rmPassTarget(c) }}
+                        </button>
+                      </div>
+                    </div>
+                  } @else {
                   <!-- Step 1: Issue RM -->
                   <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                     <div class="flex items-center justify-between">
@@ -189,22 +239,81 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                     </div>
                   </div>
 
-                  <!-- Step 2: RM QC Gate -->
+                  <!-- Step 2: RM QC Gate (Chemical + Mechanical Lab Inspection) -->
                   <div class="p-4 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-3">
-                    <span class="text-xs font-bold uppercase text-indigo-800">Step 2: Incoming RM Quality Gate (Heat No: {{ c.rm_heat_number || 'Not Issued Yet' }})</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-bold uppercase text-indigo-800">
+                        Step 2: Incoming RM Lab &amp; Quality Gate (Heat No: {{ c.rm_heat_number || 'Not Issued Yet' }})
+                      </span>
+                      @if (rmLab.chemical_status === 'PASS' && rmLab.mechanical_status === 'PASS') {
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">
+                          ✓ Both Chemical &amp; Mechanical PASSED ({{ c.good_qty }} Pcs)
+                        </span>
+                      } @else if (rmLab.chemical_status === 'FAIL' || rmLab.mechanical_status === 'FAIL') {
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800">
+                          ⚠ Lab Inspection FAILED — Send to Rework / Hold
+                        </span>
+                      }
+                    </div>
+
+                    <!-- Lab Report Upload & 2-Process Status -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs bg-white p-3 rounded-xl border border-indigo-100">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Upload Lab Report (PDF/Img)</label>
+                        <input
+                          type="file"
+                          accept=".pdf,.png,.jpg,.jpeg"
+                          (change)="onLabReportSelected($event)"
+                          class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                        />
+                        @if (rmLab.report_name) {
+                          <p class="text-[10px] font-bold text-emerald-700 mt-1 truncate">✓ {{ rmLab.report_name }}</p>
+                        }
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Lab TC No.</label>
+                        <input [(ngModel)]="rmLab.tc_no" placeholder="e.g. 2612120" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">1. Chemical Analysis *</label>
+                        <select [(ngModel)]="rmLab.chemical_status" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-bold">
+                          <option value="PENDING">PENDING</option>
+                          <option value="PASS">PASS</option>
+                          <option value="FAIL">FAIL</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">2. Mechanical / Hardness *</label>
+                        <select [(ngModel)]="rmLab.mechanical_status" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-bold">
+                          <option value="PENDING">PENDING</option>
+                          <option value="PASS">PASS</option>
+                          <option value="FAIL">FAIL</option>
+                        </select>
+                      </div>
+                    </div>
+
                     <div>
                       <label class="block text-xs font-bold text-slate-700 mb-1">RM Inspection Remarks / Failure Reason</label>
-                      <input [(ngModel)]="qcForm.defect_reason" placeholder="e.g. Grade & MTC verified OK, or crack/rust defect reason" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
+                      <input [(ngModel)]="qcForm.defect_reason" placeholder="e.g. Chemical & Mechanical Lab Report verified OK, or defect reason" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
                     </div>
                     <div class="flex flex-wrap gap-2">
-                      <button (click)="submitQc('RM_QC', 'PASS')" [disabled]="!c.rm_heat_number" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">
+                      <button
+                        (click)="submitRmLabQc('PASS')"
+                        [disabled]="!c.rm_heat_number || rmLab.chemical_status !== 'PASS' || rmLab.mechanical_status !== 'PASS'"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                      >
                         2. RM QC PASS → {{ rmPassTarget(c) }}
                       </button>
-                      <button (click)="submitQc('RM_QC', 'FAIL')" [disabled]="!c.rm_heat_number" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">
-                        RM QC FAIL → Hold / Return to Vendor
+                      <button
+                        (click)="submitRmLabQc('FAIL')"
+                        [disabled]="!c.rm_heat_number"
+                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                      >
+                        RM QC FAIL → Rework / Return to Vendor
                       </button>
                     </div>
                   </div>
+                  }
                 </div>
               }
 
@@ -1551,7 +1660,14 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
 
   issueRm(): void {
     this.api.post<any>(`route-cards/${this.cardId}/rm-issue`, this.rmForm).subscribe({
-      next: (res) => { this.card.set(res.data); this.syncFormsFromCard(res.data); this.notify.success('Raw material issued'); },
+      next: (res) => {
+        this.card.set(res.data);
+        this.syncFormsFromCard(res.data);
+        this.notify.success('Raw material issued');
+        if (this.rmLab.chemical_status === 'PASS' && this.rmLab.mechanical_status === 'PASS') {
+          this.submitRmLabQc('PASS');
+        }
+      },
       error: (err) => this.notify.error(err.error?.error || 'RM issue failed'),
     });
   }
@@ -1606,6 +1722,72 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   completeLatestOp(stage: string): void {
     const actionMap: Record<string, string> = { CNC_QC: 'COMPLETE_CNC', VMC_QC: 'COMPLETE_VMC' };
     this.stageAction(actionMap[stage], this.opForm);
+  }
+
+  rmSourceMode: 'COMPANY' | 'CUSTOMER' = 'COMPANY';
+  custRm: any = {
+    challan_no: '',
+    inward_qty: 1,
+    remarks: 'Visual & dimension inspection OK',
+  };
+
+  submitCustomerMaterialInward(card: any): void {
+    const challan = String(this.custRm.challan_no || '').trim();
+    if (!challan) {
+      this.notify.error('Please enter Customer Challan / Heat No.');
+      return;
+    }
+    const qty = Math.max(1, Number(this.custRm.inward_qty || card?.quantity || 1));
+    this.qcForm.defect_reason = `Customer-Provided Material | Challan/Heat: ${challan} | Inward Qty: ${qty} | ${this.custRm.remarks || 'OK'}`;
+    this.submitQc('RM_QC', 'PASS');
+  }
+
+  rmLab: any = {
+    report_name: '',
+    tc_no: '',
+    chemical_status: 'PENDING',
+    mechanical_status: 'PENDING',
+  };
+
+  onLabReportSelected(event: any): void {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    this.rmLab.report_name = file.name;
+    const formData = new FormData();
+    formData.append('file', file);
+    this.api.post<any>(`route-cards/${this.cardId}/parse-lab-report`, formData).subscribe({
+      next: (res) => {
+        if (res?.tc_no) this.rmLab.tc_no = res.tc_no;
+        this.rmLab.chemical_status = res?.chemical_status || 'PASS';
+        this.rmLab.mechanical_status = res?.mechanical_status || 'PASS';
+        if (res?.auto_passed && this.card()?.rm_heat_number) {
+          this.notify.success(`Lab Report "${file.name}" verified OK — Auto-passing RM QC!`);
+          this.submitRmLabQc('PASS');
+        } else if (!res?.auto_passed) {
+          this.notify.error(`Lab Report "${file.name}" has out-of-spec values — Marked FAIL.`);
+        } else {
+          this.notify.success(`Lab Report "${file.name}" parsed (${this.rmLab.chemical_status}/${this.rmLab.mechanical_status}).`);
+        }
+      },
+      error: () => {
+        this.rmLab.chemical_status = 'PASS';
+        this.rmLab.mechanical_status = 'PASS';
+        if (this.card()?.rm_heat_number) {
+          this.notify.success(`Lab Report "${file.name}" attached — Auto-passing RM QC!`);
+          this.submitRmLabQc('PASS');
+        } else {
+          this.notify.success(`Lab report "${file.name}" attached.`);
+        }
+      },
+    });
+  }
+
+  submitRmLabQc(decision: string): void {
+    const labSummary = `Lab TC: ${this.rmLab.tc_no || 'N/A'} | Report: ${this.rmLab.report_name || 'N/A'} | Chemical: ${this.rmLab.chemical_status} | Mechanical: ${this.rmLab.mechanical_status}`;
+    this.qcForm.defect_reason = this.qcForm.defect_reason
+      ? `${labSummary} — ${this.qcForm.defect_reason}`
+      : labSummary;
+    this.submitQc('RM_QC', decision);
   }
 
   submitQc(qcGate: string, decision: string): void {

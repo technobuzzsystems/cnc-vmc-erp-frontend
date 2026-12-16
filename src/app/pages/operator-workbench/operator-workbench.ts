@@ -582,6 +582,13 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                       >
                         1B. Complete Machining Run
                       </button>
+                      <button
+                        type="button"
+                        (click)="openCmmReport(c.id)"
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        CMM Report (PDF)
+                      </button>
                     </div>
                   </div>
 
@@ -1013,10 +1020,13 @@ export class OperatorWorkbenchComponent implements OnInit, OnDestroy {
 
   liveRunLabel(c: any): string {
     this.nowTick();
-    if (this.getMachiningStatus(c) !== 'IN_PROGRESS') return '0h 0m 0s';
+    const status = this.getMachiningStatus(c);
     const started = this.stage() === 'CNC_QC' ? c?.cnc_started_at : c?.vmc_started_at;
+    const completed = this.stage() === 'CNC_QC' ? c?.cnc_completed_at : c?.vmc_completed_at;
     if (!started) return '0h 0m 0s';
-    const total = Math.max(0, Math.floor((Date.now() - new Date(started).getTime()) / 1000));
+    const endMs = status === 'COMPLETED' && completed ? new Date(completed).getTime() : status === 'IN_PROGRESS' ? Date.now() : null;
+    if (!endMs) return '0h 0m 0s';
+    const total = Math.max(0, Math.floor((endMs - new Date(started).getTime()) / 1000));
     const hours = Math.floor(total / 3600);
     const minutes = Math.floor((total % 3600) / 60);
     const seconds = total % 60;
@@ -1082,5 +1092,9 @@ export class OperatorWorkbenchComponent implements OnInit, OnDestroy {
         },
         error: (err) => this.notify.error(err?.error?.error || 'Failed to complete dispatch'),
       });
+  }
+
+  openCmmReport(cardId: number): void {
+    this.api.openPdf(`pdf/cmm-report/${cardId}?stage=${this.stage()}`);
   }
 }

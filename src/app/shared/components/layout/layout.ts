@@ -188,14 +188,12 @@ export class SidebarIconComponent {
 
         <div class="flex flex-col h-full overflow-hidden">
           <!-- Brand Logo -->
-          <div class="sidebar-logo h-[72px] px-6 flex items-center gap-3 border-b border-sidebar-hover shrink-0">
-            <div class="w-9 h-9 bg-emerald-600 text-white rounded-lg flex items-center justify-center shadow-sm shrink-0 font-black text-sm">
-              CV
-            </div>
-            <div class="sidebar-brand-text flex flex-col justify-center mt-0.5 min-w-0">
-              <h1 class="font-bold tracking-tight text-[15px] text-white leading-none mb-1">CNC &amp; VMC ERP</h1>
-              <p class="text-[10px] font-bold tracking-widest text-primary-400 uppercase leading-none">11-Stage Workflow</p>
-            </div>
+          <div class="sidebar-logo h-[76px] px-3 flex items-center justify-center border-b border-sidebar-hover shrink-0">
+            <img
+              src="assets/ultramode-logo.png"
+              alt="ULTRAMODE ENGINEERING"
+              class="w-full h-12 object-contain bg-white rounded-xl px-2.5 py-1.5 shadow-sm"
+            />
           </div>
 
           <!-- Navigation -->
@@ -327,7 +325,7 @@ export class SidebarIconComponent {
                   </p>
                 } @else {
                   <span class="text-gray-900 text-base font-bold">{{ getPageTitle() }}</span>
-                  <p class="text-[11px] text-gray-500 mt-0.5 uppercase tracking-wider font-bold">CNC &amp; VMC ERP</p>
+                  <p class="text-[11px] text-gray-500 mt-0.5 uppercase tracking-wider font-bold">ULTRAMODE ENGINEERING</p>
                 }
               </div>
 

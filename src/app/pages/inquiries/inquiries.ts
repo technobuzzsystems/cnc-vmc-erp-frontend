@@ -241,11 +241,33 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               </div>
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <p class="text-[11px] font-bold text-slate-500">Unit Price</p>
-                <p class="text-base font-extrabold text-slate-900 mt-0.5">₹{{ (q.latest_estimation?.unit_price || 0) | number: '1.0-2' }}</p>
+                <p class="text-base font-extrabold text-slate-900 mt-0.5">
+                  ₹{{ (isAdmin() && adminQuotedPrice > 0 && q.quantity > 0 ? adminQuotedPrice / q.quantity : (q.latest_estimation?.unit_price || 0)) | number: '1.0-2' }}
+                </p>
               </div>
               <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                <p class="text-[11px] font-bold text-emerald-700">Quotation Amount</p>
-                <p class="text-base font-extrabold text-emerald-800 mt-0.5">₹{{ (q.latest_estimation?.quoted_price || 0) | number: '1.0-2' }}</p>
+                <p class="text-[11px] font-bold text-emerald-700">Quotation Amount (₹)</p>
+                @if (isAdmin() && q.latest_estimation) {
+                  <div class="flex items-center gap-1.5 mt-1">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      [(ngModel)]="adminQuotedPrice"
+                      class="w-full px-2 py-1 rounded-lg border border-emerald-300 bg-white text-sm font-extrabold text-emerald-900"
+                    />
+                    <button
+                      type="button"
+                      (click)="saveAdminQuotedPrice(q)"
+                      [disabled]="savingAmount()"
+                      class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
+                    >
+                      {{ savingAmount() ? '...' : 'Save' }}
+                    </button>
+                  </div>
+                } @else {
+                  <p class="text-base font-extrabold text-emerald-800 mt-0.5">₹{{ (q.latest_estimation?.quoted_price || 0) | number: '1.0-2' }}</p>
+                }
               </div>
             </div>
           </div>
@@ -396,6 +418,24 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   <button type="button" (click)="addFlowStep('COATING')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                     + Add Coating
                   </button>
+                  <button type="button" (click)="addFlowStep('ROUGHING')" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+                    + Roughing
+                  </button>
+                  <button type="button" (click)="addFlowStep('MILLING')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                    + Milling
+                  </button>
+                  <button type="button" (click)="addFlowStep('LASER_CUTTING')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                    + Laser Cutting
+                  </button>
+                  <button type="button" (click)="addFlowStep('WATERJET_CUTTING')" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer">
+                    + Waterjet Cutting
+                  </button>
+                  <button type="button" (click)="addFlowStep('PROFILE_CUTTING')" class="px-3 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold cursor-pointer">
+                    + Profile Cutting
+                  </button>
+                  <button type="button" (click)="addFlowStep('CUSTOM')" class="px-3 py-1.5 rounded-lg bg-white border-2 border-dashed border-indigo-400 text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold cursor-pointer">
+                    + Custom Process
+                  </button>
                 </div>
               </div>
 
@@ -523,6 +563,41 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                         } @else {
                           <input [(ngModel)]="step.department" placeholder="In-House Shop" class="px-2.5 py-1.5 border rounded-lg bg-white" />
                         }
+                      </div>
+                    } @else if (step.stage === 'LASER_CUTTING' || step.stage === 'WATERJET_CUTTING' || step.stage === 'PROFILE_CUTTING') {
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pl-8">
+                        <div class="px-2.5 py-1.5 border rounded-lg bg-rose-50 text-rose-800 font-bold flex items-center">
+                          Outsourced (Vendor — Compulsory)
+                        </div>
+                        <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="">Select Vendor</option>
+                          @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                        </select>
+                        <select [(ngModel)]="step.pricing_basis" class="px-2.5 py-1.5 border rounded-lg bg-white font-bold">
+                          <option value="AREA_MM">Pricing: Area / Length (mm)</option>
+                          <option value="HOURLY">Pricing: Hourly (₹/hr)</option>
+                          <option value="DIRECT">Pricing: Direct ₹</option>
+                        </select>
+                      </div>
+                    } @else if (step.stage === 'ROUGHING' || step.stage === 'MILLING' || step.stage === 'CUSTOM') {
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="IN_HOUSE">Mode: In-House</option>
+                          <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select Vendor</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="In-House Bay / Machine" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                        <select [(ngModel)]="step.pricing_basis" class="px-2.5 py-1.5 border rounded-lg bg-white font-bold">
+                          <option value="HOURLY">Pricing: Hourly (₹/hr)</option>
+                          <option value="AREA_MM">Pricing: Area / Length (mm)</option>
+                          <option value="DIRECT">Pricing: Direct ₹</option>
+                        </select>
                       </div>
                     }
                   </div>
@@ -832,10 +907,46 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                                   <input type="number" min="0" step="any" [(ngModel)]="sc.direct_cost" class="w-full px-2 py-1 border rounded-lg bg-white font-bold" />
                                 </div>
                               }
-                            } @else {
+                            } @else if (sc.stage === 'RUSTING' || sc.stage === 'COATING') {
                               <div>
                                 <label class="block text-[10px] font-bold text-slate-500">Cost (₹)</label>
                                 <input type="number" min="0" step="any" [(ngModel)]="sc.direct_cost" class="w-full px-2 py-1 border rounded-lg bg-white font-bold" />
+                              </div>
+                            } @else {
+                              <div class="space-y-1.5">
+                                <select [(ngModel)]="sc.calc_mode" class="w-full px-2 py-1 border rounded-lg bg-white text-[10px] font-bold text-indigo-700">
+                                  <option value="HOURLY">Hourly (Hrs × ₹/hr)</option>
+                                  <option value="AREA_MM">Area / Length (mm × ₹/mm)</option>
+                                  <option value="DIRECT">Direct ₹</option>
+                                </select>
+                                @if (sc.calc_mode === 'HOURLY') {
+                                  <div class="grid grid-cols-2 gap-1.5">
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-500">Hours</label>
+                                      <input type="number" min="0" step="any" [(ngModel)]="sc.hours" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                                    </div>
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-500">₹ / hr</label>
+                                      <input type="number" min="0" step="any" [(ngModel)]="sc.rate_per_hour" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                                    </div>
+                                  </div>
+                                } @else if (sc.calc_mode === 'AREA_MM') {
+                                  <div class="grid grid-cols-2 gap-1.5">
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-500">Area / Len (mm)</label>
+                                      <input type="number" min="0" step="any" [(ngModel)]="sc.area_mm" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                                    </div>
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-500">₹ / mm</label>
+                                      <input type="number" min="0" step="any" [(ngModel)]="sc.rate_per_mm" class="w-full px-2 py-1 border rounded-lg bg-white" />
+                                    </div>
+                                  </div>
+                                } @else {
+                                  <div>
+                                    <label class="block text-[10px] font-bold text-slate-500">Direct Cost (₹)</label>
+                                    <input type="number" min="0" step="any" [(ngModel)]="sc.direct_cost" class="w-full px-2 py-1 border rounded-lg bg-white font-bold" />
+                                  </div>
+                                }
                               </div>
                             }
 
@@ -1270,7 +1381,9 @@ export class InquiriesComponent implements OnInit {
   showCreateModal = signal(false);
   detailTarget = signal<any>(null);
   approvingQuote = signal(false);
+  savingAmount = signal(false);
   approvePoNo = '';
+  adminQuotedPrice = 0;
   flowTarget = signal<any>(null);
   estimateTarget = signal<any>(null);
   convertTarget = signal<any>(null);
@@ -1282,7 +1395,38 @@ export class InquiriesComponent implements OnInit {
   openDetailView(inq: any): void {
     if (!this.isAdmin()) return;
     this.approvePoNo = inq?.customer_po_no || '';
+    this.adminQuotedPrice = Number(inq?.latest_estimation?.quoted_price || 0);
     this.detailTarget.set(inq);
+  }
+
+  saveAdminQuotedPrice(q: any): void {
+    if (!this.isAdmin() || !q) return;
+    const price = Number(this.adminQuotedPrice);
+    if (!Number.isFinite(price) || price < 0) {
+      this.notify.error('Please enter a valid quotation amount.');
+      return;
+    }
+    this.savingAmount.set(true);
+    this.api.patch<any>(`inquiries/${q.id}/estimation-amount`, { quoted_price: price }).subscribe({
+      next: (res) => {
+        this.savingAmount.set(false);
+        const updated = res?.inquiry || {
+          ...q,
+          latest_estimation: {
+            ...q.latest_estimation,
+            quoted_price: price,
+            unit_price: q.quantity > 0 ? price / q.quantity : price,
+          },
+        };
+        this.detailTarget.set(updated);
+        this.inquiries.update((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+        this.notify.success('Quotation amount updated!');
+      },
+      error: (err) => {
+        this.savingAmount.set(false);
+        this.notify.error(err.error?.error || 'Failed to update quotation amount');
+      },
+    });
   }
 
   goToJobCards(): void {
@@ -1364,6 +1508,18 @@ export class InquiriesComponent implements OnInit {
         return 'VMC';
       case 'COATING':
         return 'Coating';
+      case 'ROUGHING':
+        return 'Roughing';
+      case 'MILLING':
+        return 'Milling';
+      case 'LASER_CUTTING':
+        return 'Laser Cutting';
+      case 'WATERJET_CUTTING':
+        return 'Waterjet Cutting';
+      case 'PROFILE_CUTTING':
+        return 'Profile Cutting';
+      case 'CUSTOM':
+        return 'Custom Process';
       default:
         return stage;
     }
@@ -1536,14 +1692,16 @@ export class InquiriesComponent implements OnInit {
   addFlowStep(stage: string): void {
     const existing = this.flowSteps();
     const count = existing.filter((s) => s.stage === stage).length;
+    const compulsoryVendor = ['LASER_CUTTING', 'WATERJET_CUTTING', 'PROFILE_CUTTING'].includes(stage);
     const newStep = {
       step_no: existing.length + 1,
       uid: this.nextStepUid(stage),
       stage,
       label: `${this.stageDefaultName(stage)} #${count + 1}`,
-      mode: stage === 'COATING' ? 'VENDOR' : 'IN_HOUSE',
+      mode: compulsoryVendor || stage === 'COATING' ? 'VENDOR' : 'IN_HOUSE',
       sub_type:
         stage === 'RUSTING' ? 'Anti-Rust Oil Dip' : stage === 'COATING' ? 'Black Oxide' : null,
+      pricing_basis: compulsoryVendor ? 'AREA_MM' : stage === 'ROUGHING' || stage === 'MILLING' || stage === 'CUSTOM' ? 'HOURLY' : 'DIRECT',
       vendor_id: '',
       department: '',
     };
@@ -1767,6 +1925,12 @@ export class InquiriesComponent implements OnInit {
       return sc.calc_mode === 'WEIGHT'
         ? this.round2(rawWt * Math.max(0, Number(sc.weight_rate_per_kg || 0)))
         : this.round2(Math.max(0, Number(sc.direct_cost || 0)));
+    }
+    if (sc.calc_mode === 'HOURLY') {
+      return this.round2(Math.max(0, Number(sc.hours || 0)) * Math.max(0, Number(sc.rate_per_hour || 0)));
+    }
+    if (sc.calc_mode === 'AREA_MM') {
+      return this.round2(Math.max(0, Number(sc.area_mm || 0)) * Math.max(0, Number(sc.rate_per_mm || 0)));
     }
     return this.round2(Math.max(0, Number(sc.direct_cost || 0)));
   }
@@ -2001,6 +2165,7 @@ export class InquiriesComponent implements OnInit {
     let htCost = 0;
     let rustCost = 0;
     let coatCost = 0;
+    let extraStepOps = 0;
 
     if (Array.isArray(item.step_costs) && item.step_costs.length > 0) {
       for (const sc of item.step_costs) {
@@ -2010,6 +2175,7 @@ export class InquiriesComponent implements OnInit {
         else if (sc.stage === 'HEAT_TREATMENT') htCost = this.round2(htCost + c);
         else if (sc.stage === 'RUSTING') rustCost = this.round2(rustCost + c);
         else if (sc.stage === 'COATING') coatCost = this.round2(coatCost + c);
+        else extraStepOps = this.round2(extraStepOps + c);
       }
     } else {
       cncCost = allowCnc
@@ -2038,7 +2204,7 @@ export class InquiriesComponent implements OnInit {
     const marking = this.round2(Math.max(0, Number(item.marking_cost || 0)));
     const boughtOut = this.round2(Math.max(0, Number(item.bought_out_cost || 0)));
 
-    const baseCost = this.round2(netRm + rmAddons + cncCost + vmcCost + htCost + rustCost + coatCost + otherOps + marking);
+    const baseCost = this.round2(netRm + rmAddons + cncCost + vmcCost + htCost + rustCost + coatCost + extraStepOps + otherOps + marking);
     const rej = this.round2((baseCost * Math.max(0, Number(ovh.rejection_pct || 0))) / 100);
     const fgTrans = this.round2(((baseCost + rej) * Math.max(0, Number(ovh.fg_transport_pct || 0))) / 100);
     const pack = this.round2(((baseCost + rej + fgTrans) * Math.max(0, Number(ovh.packing_pct || 0))) / 100);

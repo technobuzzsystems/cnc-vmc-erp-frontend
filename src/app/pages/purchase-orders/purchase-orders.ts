@@ -112,7 +112,7 @@ interface POLineItem {
                           'bg-amber-500/10 text-amber-600 border border-amber-500/20': po.status === 'Partial',
                           'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20': po.status === 'Received'
                         }">
-                    {{ po.status || 'Ordered' }}
+                    {{ formatPoStatus(po.status) }}
                   </span>
                 </td>
                 <td class="py-4 px-3 text-gray-900">₹{{ po.subtotal | number:'1.2-2' }}</td>
@@ -385,7 +385,7 @@ interface POLineItem {
                 </div>
                 <div class="md:col-span-2">
                   <label class="block text-gray-500 mb-1">Sheets Received (Total)</label>
-                  <input type="number" min="1" step="1" [(ngModel)]="line.quantity" [name]="'recv_qty_' + i"
+                  <input type="number" min="1" step="1" [(ngModel)]="line.quantity" (ngModelChange)="onReceiveQtyChange(line)" [name]="'recv_qty_' + i"
                          class="w-full p-2 rounded-lg bg-white border border-gray-200 font-mono text-gray-900 font-bold">
                 </div>
                 <div class="md:col-span-2">
@@ -896,6 +896,19 @@ interface POLineItem {
   `
 })
 export class PurchaseOrdersComponent implements OnInit {
+  formatPoStatus(status?: string): string {
+    if (status === 'Received') return 'COMPLETED';
+    if (status === 'Partial') return 'PARTIALLY';
+    return 'PENDING';
+  }
+
+  onReceiveQtyChange(line: any): void {
+    const total = Math.max(0, Number(line?.quantity || 0));
+    const rej = Math.max(0, Number(line?.quantity_rejected || 0));
+    const ret = Math.max(0, Number(line?.quantity_returned || 0));
+    line.quantity_accepted = Math.max(0, total - rej - ret);
+  }
+
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);

@@ -277,7 +277,8 @@ import { DialogService } from '../../core/services/dialog.service';
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Unit</label>
                 <select [(ngModel)]="form.unit" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
-                  <option value="KG">KG</option>
+                  <option value="KG">KG (Per KG)</option>
+                  <option value="PCS">PCS (Per Piece)</option>
                   <option value="NOS">NOS</option>
                   <option value="BAR">BAR</option>
                   <option value="METER">METER</option>
@@ -285,8 +286,16 @@ import { DialogService } from '../../core/services/dialog.service';
                 </select>
               </div>
               <div>
-                <label class="block font-bold text-slate-700 mb-1">Unit Cost (₹)</label>
-                <input type="number" min="0" [(ngModel)]="form.unit_cost" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+                <label class="block font-bold text-slate-700 mb-1">Rate (₹ / {{ form.unit || 'KG' }})</label>
+                <input type="number" min="0" step="any" [(ngModel)]="form.unit_cost" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Cutting Cost (₹, Opt)</label>
+                <input type="number" min="0" step="any" [(ngModel)]="form.cutting_cost" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Transport Cost (₹, Opt)</label>
+                <input type="number" min="0" step="any" [(ngModel)]="form.transport_cost" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
               </div>
               <div>
                 <label class="block font-bold text-amber-800 mb-1">Min Stock Alert Level</label>

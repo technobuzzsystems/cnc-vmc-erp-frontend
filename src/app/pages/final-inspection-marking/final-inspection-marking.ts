@@ -157,7 +157,11 @@ import { NotificationService } from '../../core/services/notification.service';
                   </div>
                 </div>
 
-                <div class="flex flex-wrap gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer shadow-sm">
+                    📄 Upload CMM Report PDF (Auto-QC)
+                    <input type="file" accept="application/pdf" class="hidden" (change)="onCmmReportSelected($event, c.id)" />
+                  </label>
                   <button
                     (click)="submitFinalQc(c.id, 'PASS')"
                     class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shadow-sm"
@@ -208,12 +212,20 @@ import { NotificationService } from '../../core/services/notification.service';
                       Customer: <strong>{{ c.customer?.company_name || c.customer_name || '—' }}</strong> • PO: <strong>{{ c.customer_po_no || '—' }}</strong>
                     </p>
                   </div>
-                  <button
-                    (click)="api.openPdf('pdf/qc-certificate/' + c.id)"
-                    class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold cursor-pointer"
-                  >
-                    Print Final QC Cert PDF
-                  </button>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      (click)="api.openPdf('pdf/pdir/' + c.id)"
+                      class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-sm"
+                    >
+                      Pre-Despatch Report (PDF)
+                    </button>
+                    <button
+                      (click)="api.openPdf('pdf/qc-certificate/' + c.id)"
+                      class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold cursor-pointer"
+                    >
+                      Print Final QC Cert PDF
+                    </button>
+                  </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
@@ -542,5 +554,30 @@ export class FinalInspectionMarkingComponent implements OnInit {
         },
         error: (err) => this.notify.error(err?.error?.error || 'Failed to generate invoice'),
       });
+  }
+
+  onCmmReportSelected(event: Event, cardId: number): void {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    this.api.post<any>(`route-cards/${cardId}/parse-cmm-report`, formData).subscribe({
+      next: (res) => {
+        if (this.finalQcDraft[cardId]) {
+          this.finalQcDraft[cardId].dimension_notes = res.summary || 'CMM Report checked';
+        }
+        if (res.passed) {
+          this.notify.success(`${res.summary} — Auto-passing Final QC!`);
+          this.submitFinalQc(cardId, 'PASS');
+        } else {
+          this.notify.error(`${res.summary} — Out of tolerance detected!`);
+        }
+      },
+      error: (err) => this.notify.error(err?.error?.error || 'Failed to parse CMM report PDF'),
+    });
+    input.value = '';
   }
 }

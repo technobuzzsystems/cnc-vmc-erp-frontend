@@ -199,6 +199,13 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               }
               <button
                 type="button"
+                (click)="openOrderConfirmationPdf(q.id)"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer shadow-sm"
+              >
+                Order Confirmation (PDF)
+              </button>
+              <button
+                type="button"
                 (click)="openPdf(q.id)"
                 class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
               >
@@ -504,19 +511,64 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
                     <!-- Per-Step Details for Heat Treat, Rusting & Coating -->
                     @if (step.stage === 'HEAT_TREATMENT') {
-                      <div class="grid grid-cols-2 gap-2 text-xs pl-8">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.sub_type" class="px-2.5 py-1.5 border rounded-lg bg-white font-semibold">
+                          <option value="Quenching and Tempering">Quenching and Tempering</option>
+                          <option value="Stress Relieving">Stress Relieving</option>
+                          <option value="Hardening">Hardening</option>
+                          <option value="Annealing">Annealing</option>
+                          <option value="Carburising">Carburising</option>
+                          <option value="Induction Hardening">Induction Hardening</option>
+                          <option value="Nitriding">Nitriding</option>
+                          <option value="Custom">Custom (Manual)</option>
+                        </select>
+                        <input
+                          [(ngModel)]="step.department"
+                          placeholder="Hardness / Depth (e.g. 28-34 HRC, 1.2mm)"
+                          class="px-2.5 py-1.5 border rounded-lg bg-white"
+                        />
                         <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                          <option value="IN_HOUSE">Mode: In-House</option>
                           <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                          <option value="IN_HOUSE">Mode: In-House</option>
                         </select>
                         @if (step.mode === 'VENDOR') {
                           <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                            <option value="">Select HT Vendor</option>
+                            <option value="">Select HT Vendor (Optional)</option>
                             @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
                           </select>
                         } @else {
-                          <input [(ngModel)]="step.department" placeholder="In-House Furnace / Dept" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                          <div class="px-2.5 py-1.5 border rounded-lg bg-amber-50 text-amber-800 font-semibold">In-House Furnace</div>
                         }
+                        <!-- Multi-Process Sub-Steps under Heat Treatment -->
+                        <div class="sm:col-span-2 mt-1 p-2.5 rounded-lg bg-white border border-amber-200 space-y-2">
+                          <div class="flex flex-wrap items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold uppercase text-amber-800">Heat Treatment Sub-Processes Flow</span>
+                            <div class="flex flex-wrap gap-1">
+                              <button type="button" (click)="addHtSubStep(step, 'Quenching and Tempering')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Quenching &amp; Tempering</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Stress Relieving')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Stress Relieving</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Hardening')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Hardening</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Annealing')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Annealing</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Carburising')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Carburising</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Induction Hardening')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Induction</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Nitriding')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Nitriding</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Custom')" class="px-1.5 py-0.5 rounded border border-dashed border-amber-400 text-amber-900 text-[10px] font-bold cursor-pointer">+ Custom</button>
+                            </div>
+                          </div>
+                          @if (step.ht_sub_steps?.length) {
+                            <div class="space-y-1.5">
+                              @for (sub of step.ht_sub_steps; track sub.uid; let si = $index) {
+                                <div class="flex flex-wrap items-center gap-1.5 bg-amber-50/50 p-1.5 rounded-lg border border-amber-100">
+                                  <span class="text-[10px] font-extrabold text-amber-900 w-4">{{ si + 1 }}.</span>
+                                  <input [(ngModel)]="sub.name" placeholder="HT Process Name" class="flex-1 min-w-[120px] px-2 py-1 border rounded bg-white text-[11px] font-bold" />
+                                  <input [(ngModel)]="sub.spec" placeholder="Hardness / Depth" class="w-36 px-2 py-1 border rounded bg-white text-[11px]" />
+                                  <button type="button" (click)="moveHtSubStep(step, si, -1)" [disabled]="si === 0" class="px-1.5 py-0.5 rounded border bg-white text-[10px] font-bold disabled:opacity-40 cursor-pointer">↑</button>
+                                  <button type="button" (click)="moveHtSubStep(step, si, 1)" [disabled]="si === step.ht_sub_steps.length - 1" class="px-1.5 py-0.5 rounded border bg-white text-[10px] font-bold disabled:opacity-40 cursor-pointer">↓</button>
+                                  <button type="button" (click)="removeHtSubStep(step, si)" class="px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50 text-rose-700 text-[10px] font-bold cursor-pointer">✕</button>
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
                       </div>
                     } @else if (step.stage === 'RUSTING') {
                       <div class="grid grid-cols-3 gap-2 text-xs pl-8">
@@ -567,10 +619,10 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     } @else if (step.stage === 'LASER_CUTTING' || step.stage === 'WATERJET_CUTTING' || step.stage === 'PROFILE_CUTTING') {
                       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pl-8">
                         <div class="px-2.5 py-1.5 border rounded-lg bg-rose-50 text-rose-800 font-bold flex items-center">
-                          Outsourced (Vendor — Compulsory)
+                          Outsourced (Vendor)
                         </div>
                         <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                          <option value="">Select Vendor</option>
+                          <option value="">Select Vendor (Optional)</option>
                           @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
                         </select>
                         <select [(ngModel)]="step.pricing_basis" class="px-2.5 py-1.5 border rounded-lg bg-white font-bold">
@@ -1737,6 +1789,28 @@ export class InquiriesComponent implements OnInit {
     this.flowSteps.set(list.map((s, idx) => ({ ...s, step_no: idx + 1 })));
   }
 
+  addHtSubStep(step: any, name: string): void {
+    if (!Array.isArray(step.ht_sub_steps)) step.ht_sub_steps = [];
+    step.ht_sub_steps.push({
+      uid: `htsub_${Date.now()}_${++this.stepUidCounter}`,
+      name: name === 'Custom' ? '' : name,
+      spec: '',
+    });
+  }
+
+  moveHtSubStep(step: any, index: number, delta: number): void {
+    if (!Array.isArray(step.ht_sub_steps)) return;
+    const next = index + delta;
+    if (next < 0 || next >= step.ht_sub_steps.length) return;
+    const [item] = step.ht_sub_steps.splice(index, 1);
+    step.ht_sub_steps.splice(next, 0, item);
+  }
+
+  removeHtSubStep(step: any, index: number): void {
+    if (!Array.isArray(step.ht_sub_steps)) return;
+    step.ht_sub_steps.splice(index, 1);
+  }
+
   moveFlowProcess(index: number, delta: number): void {
     const next = index + delta;
     const list = [...this.flowForm.process_sequence];
@@ -2517,5 +2591,9 @@ export class InquiriesComponent implements OnInit {
 
   openPdf(inquiryId: number): void {
     this.api.openPdf(`pdf/quotation/${inquiryId}`);
+  }
+
+  openOrderConfirmationPdf(inquiryId: number): void {
+    this.api.openPdf(`pdf/order-confirmation/${inquiryId}`);
   }
 }

@@ -156,7 +156,7 @@ interface POLineItem {
           <div class="bg-white border-b border-slate-200 px-5 py-3 flex justify-between items-center shrink-0">
             <div>
               <div class="flex items-center gap-3 mb-1">
-                <h1 class="text-[16px] font-bold text-slate-900 uppercase tracking-tight">CNC &amp; VMC ERP</h1>
+                <h1 class="text-[16px] font-bold text-slate-900 uppercase tracking-tight">ULTRA MODE ENGINEERING</h1>
                 <span class="text-slate-300">|</span>
                 <h2 class="text-[14px] font-semibold text-slate-700">Purchase Order · PO-{{ selectedPODetails().po_number }}</h2>
                 <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest ml-2"
@@ -188,21 +188,23 @@ interface POLineItem {
           <!-- Scrollable Content Area -->
           <div class="flex-1 overflow-y-auto custom-scrollbar p-5 bg-white text-slate-800 text-[13px]">
             
-            <!-- 2. Buyer / Supplier (Compact 2-Column) -->
-            <div class="grid grid-cols-2 gap-8 mb-4 border-b border-slate-100 pb-4">
-              <!-- Buyer -->
+            <h2 class="text-center text-sm font-extrabold tracking-widest uppercase text-slate-900 mb-3">PURCHASE ORDER</h2>
+
+            <!-- 2. Invoice To / Supplier (Compact 2-Column) -->
+            <div class="grid grid-cols-2 gap-8 mb-4 border border-slate-300 p-3.5 text-[12px]">
+              <!-- Invoice To / Consignee -->
               <div>
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Buyer</div>
-                <div class="font-semibold text-slate-900">LASER ERP</div>
-                <div class="text-slate-600 mt-0.5">Demo Address, Industrial Area, Phase 1,</div>
-                <div class="text-slate-600">Demo City &ndash; 000000</div>
-                <div class="text-slate-600">00000 00000 &middot; demo&#64;lasererp.com</div>
-                <div class="text-slate-600">GSTIN: <span class="font-medium text-slate-800">27AAAAA0000A1Z5</span></div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Invoice To / Consignee (Ship to)</div>
+                <div class="font-extrabold text-slate-900">ULTRA MODE ENGINEERING</div>
+                <div class="text-slate-600 mt-0.5">S No 134/1/2/2 Dalviwadi, Dhayari Near Nanded Phata,</div>
+                <div class="text-slate-600">Pune-411041</div>
+                <div class="text-slate-600">E-Mail: niket&#64;ultramodeeng.com</div>
+                <div class="text-slate-600">GSTIN/UIN: <span class="font-semibold text-slate-800">27ADBPC6175G1ZQ</span> · State: Maharashtra (27)</div>
               </div>
               <!-- Supplier -->
               <div>
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Supplier</div>
-                <div class="font-semibold text-slate-900">{{ selectedPODetails().vendor?.vendor_name }} <span class="text-slate-400 font-normal">&middot; {{ selectedPODetails().vendor?.vendor_code }}</span></div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Supplier (Bill from)</div>
+                <div class="font-extrabold text-slate-900">{{ selectedPODetails().vendor?.vendor_name }} <span class="text-slate-400 font-normal">&middot; {{ selectedPODetails().vendor?.vendor_code }}</span></div>
                 <div class="text-slate-600 mt-0.5" *ngIf="selectedPODetails().vendor?.address">
                   {{ selectedPODetails().vendor?.address }}
                   <span *ngIf="selectedPODetails().vendor?.city || selectedPODetails().vendor?.state">
@@ -257,7 +259,14 @@ interface POLineItem {
                       </div>
                       <span *ngIf="!item.thickness && !item.length_mm && !item.width_mm" class="text-slate-300">—</span>
                     </td>
-                    <td class="py-2.5 px-3 text-right font-medium align-top">{{ item.quantity }}</td>
+                    <td class="py-2.5 px-3 text-right font-medium align-top">
+                      @if (item.receive_closed && item.quantity_accepted < item.quantity) {
+                        <div>{{ item.quantity_accepted }}</div>
+                        <div class="text-[10px] text-slate-400">Ordered: {{ item.quantity }}</div>
+                      } @else {
+                        {{ item.quantity }}
+                      }
+                    </td>
                     <td class="py-2.5 px-3 text-center text-slate-500 align-top uppercase text-[11px]">{{ item.unit?.short_name || 'PCS' }}</td>
                     <td class="py-2.5 px-3 text-right align-top text-slate-700">₹{{ item.current_purchase_price | number:'1.2-2' }}</td>
                     <td class="py-2.5 px-3 text-right text-slate-500 align-top">{{ item.gst_applicable ? item.gst_percentage + '%' : '0%' }}</td>

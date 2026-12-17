@@ -318,7 +318,7 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
               }
 
               <!-- STAGES 3 (HEAT_TREATMENT), 4 (RUSTING), 7 (COATING) — UNIFIED IN/OUT STOCK PANEL -->
-              @if (c.current_stage === 'HEAT_TREATMENT' || c.current_stage === 'RUSTING' || c.current_stage === 'COATING') {
+              @if ((c.current_stage === 'HEAT_TREATMENT' || c.current_stage === 'RUSTING' || c.current_stage === 'COATING') && !isBlockedByPriorCustomStep(c)) {
                 <div class="bg-white rounded-2xl border-2 p-5 space-y-5"
                      [ngClass]="{
                        'border-amber-300': c.current_stage === 'HEAT_TREATMENT',
@@ -719,7 +719,78 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
               }
 
               <!-- Stage 8: Final Inspection (Admin Only) -->
-              @if (c.current_stage === 'FINAL_INSPECTION') {
+              <!-- Single Active Custom Process Step Execution -->
+              @if (getActiveCustomStep(c); as step) {
+                @let st = customStepStates()[step.uid] || 'PENDING';
+                <div class="bg-white rounded-2xl border border-indigo-200 p-5 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
+                        Step {{ step._idx + 1 }} of {{ c.inquiry.process_flow.steps.length }}
+                      </span>
+                      <h3 class="font-bold text-slate-900 text-base">{{ step.label || step.stage }}</h3>
+                      <p class="text-xs text-slate-500">{{ step.mode === 'VENDOR' ? 'Outsourced (Vendor)' : 'In-House' }}</p>
+                    </div>
+                    <span
+                      class="px-2.5 py-1 rounded-full text-xs font-extrabold"
+                      [ngClass]="
+                        st === 'IN_PROGRESS'
+                          ? 'bg-amber-500 text-white'
+                          : st === 'DONE'
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-100 text-slate-700'
+                      "
+                    >
+                      {{ st === 'IN_PROGRESS' ? '● IN PROCESS' : st === 'DONE' ? 'QC PENDING' : 'PENDING' }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    @if (st === 'PENDING') {
+                      <button
+                        type="button"
+                        (click)="setCustomStepState(step, 'IN_PROGRESS')"
+                        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Start
+                      </button>
+                    }
+                    @if (st === 'IN_PROGRESS') {
+                      <button
+                        type="button"
+                        (click)="setCustomStepState(step, 'DONE')"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Done
+                      </button>
+                    }
+                    @if (st === 'DONE') {
+                      <button
+                        type="button"
+                        (click)="setCustomStepState(step, 'PASSED')"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+                      >
+                        ✓ QC Pass → Next
+                      </button>
+                      <button
+                        type="button"
+                        (click)="setCustomStepState(step, 'IN_PROGRESS')"
+                        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                      >
+                        ↺ Rework
+                      </button>
+                      <button
+                        type="button"
+                        (click)="setCustomStepState(step, 'PENDING')"
+                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        ✕ Fail
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (c.current_stage === 'FINAL_INSPECTION' && !isBlockedByPriorCustomStep(c)) {
                 <div class="bg-white rounded-2xl border border-indigo-200 p-5 space-y-4">
                   <div class="flex items-center justify-between gap-2">
                     <h3 class="font-bold text-slate-900">Stage 8: Final Inspection &amp; Digital Sign-Off (Admin Only)</h3>
@@ -1478,7 +1549,15 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  getStagePillClass(c: any, st: { key: string; order: number }): string {
+  getStagePillClass(c: any, st: { key: string; uid?: string; order: number }): string {
+    const activeCustom = this.getActiveCustomStep(c);
+    if (activeCustom && this.isBlockedByPriorCustomStep(c)) {
+      const stages = this.cardStages(c);
+      const activeOrder = stages.find((s: any) => s.uid === activeCustom.uid)?.order ?? 0;
+      if (st.uid && st.uid === activeCustom.uid) return 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-200 shadow-sm';
+      if (st.order < activeOrder) return 'bg-emerald-600 text-white border-emerald-600';
+      return 'bg-slate-50 text-slate-400 border-slate-200';
+    }
     if (this.isStageSkipped(c, st.key)) {
       return 'border-dashed border-slate-200 bg-slate-100 text-slate-400';
     }
@@ -1494,6 +1573,29 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   sequenceDraft: string[] = [...PROCESS_STAGE_KEYS];
 
   cardStages(c: any) {
+    const customSteps: any[] = Array.isArray(c?.inquiry?.process_flow?.steps) ? c.inquiry.process_flow.steps : [];
+    if (customSteps.length > 0) {
+      const start = ['QUOTE_PO', 'RM_QC'].map((key) => {
+        const meta = this.stages.find((s) => s.key === key);
+        return { ...(meta || { key, shortLabel: key, label: key, hasQcGate: false, isOptional: false }) };
+      });
+      const middle = customSteps.map((st) => {
+        const meta = this.stages.find((s) => s.key === st.stage);
+        return {
+          key: st.stage,
+          uid: st.uid,
+          shortLabel: st.label || meta?.shortLabel || st.stage,
+          label: st.label || meta?.label || st.stage,
+          hasQcGate: meta?.hasQcGate || false,
+          isOptional: false,
+        };
+      });
+      const end = ['FINAL_INSPECTION', 'MARKING', 'DISPATCH', 'COMPLETED'].map((key) => {
+        const meta = this.stages.find((s) => s.key === key);
+        return { ...(meta || { key, shortLabel: key, label: key, hasQcGate: false, isOptional: false }) };
+      });
+      return [...start, ...middle, ...end].map((s, idx) => ({ ...s, order: idx + 1 }));
+    }
     return stagePlanKeys(c?.process_sequence).map((key, index) => {
       const meta = this.stages.find((stage) => stage.key === key);
       return { ...(meta || { key, shortLabel: key, label: key, hasQcGate: false, isOptional: false }), order: index + 1 };
@@ -1722,6 +1824,52 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   completeLatestOp(stage: string): void {
     const actionMap: Record<string, string> = { CNC_QC: 'COMPLETE_CNC', VMC_QC: 'COMPLETE_VMC' };
     this.stageAction(actionMap[stage], this.opForm);
+  }
+
+  customStepStates = signal<Record<string, 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'PASSED'>>({});
+
+  getActiveCustomStep(card: any): any {
+    const coreStages = ['HEAT_TREATMENT', 'RUSTING', 'CNC_QC', 'VMC_QC', 'COATING'];
+    const seenCore = new Set<string>();
+    const steps: any[] = (Array.isArray(card?.inquiry?.process_flow?.steps) ? card.inquiry.process_flow.steps : [])
+      .filter((s: any) => {
+        const st = String(s?.stage || '').toUpperCase();
+        if (coreStages.includes(st) && !seenCore.has(st)) {
+          seenCore.add(st);
+          return false;
+        }
+        return true;
+      });
+    const states = this.customStepStates();
+    for (let i = 0; i < steps.length; i++) {
+      if (states[steps[i].uid] !== 'PASSED') {
+        return { ...steps[i], _idx: i, _total: steps.length };
+      }
+    }
+    return null;
+  }
+
+  isBlockedByPriorCustomStep(card: any): boolean {
+    const active = this.getActiveCustomStep(card);
+    if (!active) return false;
+    const allSteps: any[] = Array.isArray(card?.inquiry?.process_flow?.steps) ? card.inquiry.process_flow.steps : [];
+    const activeIdx = allSteps.findIndex((s) => s.uid === active.uid);
+    const curIdx = allSteps.findIndex((s) => s.stage === card?.current_stage);
+    return activeIdx !== -1 && curIdx !== -1 && activeIdx < curIdx;
+  }
+
+  setCustomStepState(step: any, nextState: 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'PASSED'): void {
+    if (!step?.uid) return;
+    this.customStepStates.update((m) => ({ ...m, [step.uid]: nextState }));
+    const msg =
+      nextState === 'PENDING'
+        ? `QC Failed for "${step.label || step.stage}" — Reset to Pending`
+        : nextState === 'IN_PROGRESS'
+          ? `Started / Rework "${step.label || step.stage}"`
+          : nextState === 'DONE'
+            ? `Completed "${step.label || step.stage}" — Ready for QC Pass`
+            : `QC Passed for "${step.label || step.stage}" → Moving to next step!`;
+    this.notify.success(msg);
   }
 
   rmSourceMode: 'COMPANY' | 'CUSTOMER' = 'COMPANY';

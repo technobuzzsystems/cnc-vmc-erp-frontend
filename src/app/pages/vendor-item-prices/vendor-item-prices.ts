@@ -139,10 +139,33 @@ import { DialogService } from '../../core/services/dialog.service';
                 <option *ngFor="let i of itemsList()" [value]="i.id">{{ i.short_code }} — {{ i.item_name }}</option>
               </select>
             </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Price (₹)</label>
-              <input type="number" step="0.01" min="0" [(ngModel)]="price" name="price" required
-                     class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-mono focus:border-emerald-500">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-gray-500 mb-1">Price Basis</label>
+                <select [(ngModel)]="priceBasis" name="priceBasis"
+                        class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-semibold focus:border-emerald-500">
+                  <option value="Per KG">Per KG</option>
+                  <option value="Per Piece">Per Piece (PCS)</option>
+                  <option value="Standard">Standard / Flat</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-gray-500 mb-1">Price (₹ / {{ priceBasis === 'Per KG' ? 'KG' : priceBasis === 'Per Piece' ? 'PCS' : 'Unit' }})</label>
+                <input type="number" step="0.01" min="0" [(ngModel)]="price" name="price" required
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-mono focus:border-emerald-500">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-gray-500 mb-1">Cutting Cost (₹, Opt)</label>
+                <input type="number" step="0.01" min="0" [(ngModel)]="cuttingCost" name="cuttingCost" placeholder="0"
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-mono focus:border-emerald-500">
+              </div>
+              <div>
+                <label class="block text-gray-500 mb-1">Transport Cost (₹, Opt)</label>
+                <input type="number" step="0.01" min="0" [(ngModel)]="transportCost" name="transportCost" placeholder="0"
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-mono focus:border-emerald-500">
+              </div>
             </div>
             <div>
               <label class="block text-gray-500 mb-1">Status</label>
@@ -209,6 +232,9 @@ export class VendorItemPricesComponent implements OnInit {
   itemId = '';
   price: number | null = null;
   status: 'Active' | 'Inactive' = 'Active';
+  priceBasis = 'Per KG';
+  cuttingCost = 0;
+  transportCost = 0;
   remarks = '';
 
   ngOnInit() {

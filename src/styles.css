@@ -107,12 +107,39 @@ app-layout main .inquiry-quotation-overlay {
 
   /* Specific Print Rules for PO Modal */
   body:has(#printable-po) * {
-    visibility: hidden;
+    visibility: hidden !important;
+  }
+
+  body:has(#printable-po) .no-print,
+  body:has(#printable-po) app-layout aside,
+  body:has(#printable-po) app-layout header,
+  body:has(#printable-po) app-purchase-orders > div > *:not(:has(#printable-po)) {
+    display: none !important;
+  }
+
+  body:has(#printable-po) .fixed.inset-0:has(#printable-po),
+  body:has(#printable-po) .fixed.inset-0:has(#printable-po) > div,
+  body:has(#printable-po) .fixed.inset-0:has(#printable-po) > div > div {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    transform: none !important;
   }
   
   body:has(#printable-po) #printable-po,
   body:has(#printable-po) #printable-po * {
-    visibility: visible;
+    visibility: visible !important;
   }
   
   body:has(#printable-po) #printable-po {
@@ -125,16 +152,11 @@ app-layout main .inquiry-quotation-overlay {
     max-height: none !important;
     overflow: visible !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 4mm !important;
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
-  }
-  
-  body:has(#printable-po) #printable-po > div {
-    overflow: visible !important;
-    max-height: none !important;
-    height: auto !important;
+    background: white !important;
   }
 
   /* Inquiry quotation: print only the document, never the app chrome / estimator */

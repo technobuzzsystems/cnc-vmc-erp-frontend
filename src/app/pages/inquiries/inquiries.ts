@@ -48,7 +48,6 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                 <th class="px-4 py-3">Quote No</th>
                 <th class="px-4 py-3">Customer</th>
                 <th class="px-4 py-3">Part / Material</th>
-                <th class="px-4 py-3">Process Flow</th>
                 <th class="px-4 py-3">Qty</th>
                 <th class="px-4 py-3">Quoted Price</th>
                 <th class="px-4 py-3">Status</th>
@@ -88,28 +87,6 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     </div>
                     <div class="text-xs text-slate-500">{{ inq.part_number || '' }} {{ inq.material_grade ? '• ' + inq.material_grade : '' }}</div>
                   </td>
-                  <td class="px-4 py-3">
-                    @if (inq.route_card?.current_stage; as stage) {
-                      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap" [ngClass]="flowBadgeClass(stage)">
-                        {{ processLabel(stage) }}
-                      </span>
-                    } @else if (inq.process_flow; as pf) {
-                      @let steps = getFlowSteps(pf);
-                      @if (steps.length > 0) {
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap" [ngClass]="flowBadgeClass(steps[0].stage)" [title]="steps[0].label">
-                          {{ steps[0].label || processLabel(steps[0].stage) }}
-                        </span>
-                      } @else {
-                        <span class="text-xs text-slate-400">—</span>
-                      }
-                    } @else if (inq.status === 'Converted') {
-                      <span class="text-xs text-slate-400">—</span>
-                    } @else {
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                        Flow Not Set
-                      </span>
-                    }
-                  </td>
                   <td class="px-4 py-3 font-semibold">{{ inq.quantity }}</td>
                   <td class="px-4 py-3 font-bold text-emerald-700 whitespace-nowrap">
                     @if (inq.latest_estimation; as le) {
@@ -128,7 +105,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   </td>
                   <td class="px-4 py-3 text-right">
                     <div class="flex items-center justify-end gap-1.5 flex-wrap">
-                      @if (inq.status !== 'Converted') {
+                      @if (inq.status !== 'Approved' && inq.status !== 'Converted') {
                         <button
                           (click)="openFlowModal(inq)"
                           [ngClass]="inq.process_flow ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-amber-500 text-white hover:bg-amber-600'"
@@ -138,7 +115,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                         </button>
                       }
                       <button (click)="openEstimateModal(inq)" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 cursor-pointer whitespace-nowrap">
-                        Cost Sheet
+                        {{ inq.status === 'Approved' || inq.status === 'Converted' ? 'View Cost' : 'Cost Sheet' }}
                       </button>
                       <button (click)="openPdf(inq.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">
                         PDF
@@ -147,7 +124,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">No quotations found.</td></tr>
+                <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">No quotations found.</td></tr>
               }
             </tbody>
           </table>
@@ -254,7 +231,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               </div>
               <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
                 <p class="text-[11px] font-bold text-emerald-700">Quotation Amount (₹)</p>
-                @if (isAdmin() && q.latest_estimation) {
+                @if (isAdmin() && q.latest_estimation && q.status !== 'Approved' && q.status !== 'Converted') {
                   <div class="flex items-center gap-1.5 mt-1">
                     <input
                       type="number"
@@ -727,7 +704,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     Assembly (BOM)
                   </button>
                 </div>
-                @if (target.status !== 'Converted') {
+                @if (target.status !== 'Approved' && target.status !== 'Converted') {
                   <button
                     type="button"
                     (click)="editFlowFromCostSheet(target)"
@@ -1131,11 +1108,17 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
               <div class="flex items-center gap-2">
                 <button type="button" (click)="estimateTarget.set(null)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold cursor-pointer">
-                  Cancel
+                  {{ target.status === 'Approved' || target.status === 'Converted' ? 'Close' : 'Cancel' }}
                 </button>
-                <button type="button" (click)="saveEstimation()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-extrabold shadow-lg cursor-pointer">
-                  Calculate &amp; Save
-                </button>
+                @if (target.status !== 'Approved' && target.status !== 'Converted') {
+                  <button type="button" (click)="saveEstimation()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-extrabold shadow-lg cursor-pointer">
+                    Calculate &amp; Save
+                  </button>
+                } @else {
+                  <span class="px-4 py-2 rounded-xl bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold">
+                    🔒 Locked ({{ target.status }})
+                  </span>
+                }
               </div>
             </div>
           </div>

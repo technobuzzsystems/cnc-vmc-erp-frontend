@@ -760,7 +760,7 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                         (click)="setCustomStepState(step, 'DONE')"
                         class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
                       >
-                        Done
+                        Complete
                       </button>
                     }
                     @if (st === 'DONE') {
@@ -818,6 +818,11 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                       </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
+                      <label class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer">
+                        📄 Upload CMM Report PDF (Auto-QC)
+                        <input type="file" accept="application/pdf" class="hidden" (change)="onCmmReportSelected($event)" />
+                      </label>
+                      <button type="button" (click)="api.openPdf('pdf/qc-certificate/' + c.id)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Preview Final QC Report (PDF)</button>
                       <button (click)="submitQc('FINAL_INSPECTION', 'PASS')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">✓ PASS &amp; Issue Final QC Certificate → Marking</button>
                       <button (click)="submitQc('FINAL_INSPECTION', 'REWORK')" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">↺ Send for REWORK</button>
                       <button (click)="submitQc('FINAL_INSPECTION', 'HOLD')" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">⏸ Put on HOLD</button>
@@ -1301,6 +1306,10 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
             </div>
           </div>
         }
+      } @else {
+        <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm font-semibold text-slate-500">
+          Loading Job Card details...
+        </div>
       }
     </div>
   `,
@@ -1388,7 +1397,11 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.timerId = setInterval(() => this.nowTick.set(Date.now()), 1000);
+    this.timerId = setInterval(() => {
+      if (this.openRunStartedAt(this.card())) {
+        this.nowTick.set(Date.now());
+      }
+    }, 1000);
     this.route.params.subscribe((p) => {
       this.cardId = Number(p['id']);
       this.loadCard();
@@ -1490,6 +1503,17 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   }
 
   private syncFormsFromCard(d: any): void {
+    const restoredCustom: Record<string, 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'PASSED'> = {};
+    for (const log of d.stageLogs || []) {
+      if (log?.action === 'UPDATE_CUSTOM_STEP' && typeof log.notes === 'string') {
+        const m = log.notes.match(/^\[CUSTOM_STEP:([^:]+):(PENDING|IN_PROGRESS|DONE|PASSED)\]/);
+        if (m && !restoredCustom[m[1]]) {
+          restoredCustom[m[1]] = m[2] as any;
+        }
+      }
+    }
+    this.customStepStates.set(restoredCustom);
+
     const qty = d.good_qty || d.quantity || 1;
     this.rmForm.rm_issued_qty = qty;
     this.opForm.output_qty = qty;
@@ -1852,6 +1876,9 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   isBlockedByPriorCustomStep(card: any): boolean {
     const active = this.getActiveCustomStep(card);
     if (!active) return false;
+    if (['FINAL_INSPECTION', 'MARKING', 'DISPATCH_BILLING', 'COMPLETED'].includes(card?.current_stage)) {
+      return true;
+    }
     const allSteps: any[] = Array.isArray(card?.inquiry?.process_flow?.steps) ? card.inquiry.process_flow.steps : [];
     const activeIdx = allSteps.findIndex((s) => s.uid === active.uid);
     const curIdx = allSteps.findIndex((s) => s.stage === card?.current_stage);
@@ -1869,7 +1896,24 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
           : nextState === 'DONE'
             ? `Completed "${step.label || step.stage}" — Ready for QC Pass`
             : `QC Passed for "${step.label || step.stage}" → Moving to next step!`;
-    this.notify.success(msg);
+    this.api
+      .post<any>(`route-cards/${this.cardId}/stage-action`, {
+        action: 'UPDATE_CUSTOM_STEP',
+        step_uid: step.uid,
+        step_label: step.label || step.stage,
+        step_stage: step.stage,
+        step_state: nextState,
+      })
+      .subscribe({
+        next: (res) => {
+          if (res?.data) {
+            this.card.set(res.data);
+            this.syncFormsFromCard(res.data);
+          }
+          this.notify.success(msg);
+        },
+        error: (err) => this.notify.error(err.error?.error || 'Failed to save step state'),
+      });
   }
 
   rmSourceMode: 'COMPANY' | 'CUSTOMER' = 'COMPANY';
@@ -1900,32 +1944,38 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   onLabReportSelected(event: any): void {
     const file = event?.target?.files?.[0];
     if (!file) return;
-    this.rmLab.report_name = file.name;
     const formData = new FormData();
     formData.append('file', file);
+    setTimeout(() => {
+      this.rmLab.report_name = file.name;
+    }, 0);
     this.api.post<any>(`route-cards/${this.cardId}/parse-lab-report`, formData).subscribe({
       next: (res) => {
-        if (res?.tc_no) this.rmLab.tc_no = res.tc_no;
-        this.rmLab.chemical_status = res?.chemical_status || 'PASS';
-        this.rmLab.mechanical_status = res?.mechanical_status || 'PASS';
-        if (res?.auto_passed && this.card()?.rm_heat_number) {
-          this.notify.success(`Lab Report "${file.name}" verified OK — Auto-passing RM QC!`);
-          this.submitRmLabQc('PASS');
-        } else if (!res?.auto_passed) {
-          this.notify.error(`Lab Report "${file.name}" has out-of-spec values — Marked FAIL.`);
-        } else {
-          this.notify.success(`Lab Report "${file.name}" parsed (${this.rmLab.chemical_status}/${this.rmLab.mechanical_status}).`);
-        }
+        setTimeout(() => {
+          if (res?.tc_no) this.rmLab.tc_no = res.tc_no;
+          this.rmLab.chemical_status = res?.chemical_status || 'PASS';
+          this.rmLab.mechanical_status = res?.mechanical_status || 'PASS';
+          if (res?.auto_passed && this.card()?.rm_heat_number) {
+            this.notify.success(`Lab Report "${file.name}" verified OK — Auto-passing RM QC!`);
+            this.submitRmLabQc('PASS');
+          } else if (!res?.auto_passed) {
+            this.notify.error(`Lab Report "${file.name}" has out-of-spec values — Marked FAIL.`);
+          } else {
+            this.notify.success(`Lab Report "${file.name}" parsed (${this.rmLab.chemical_status}/${this.rmLab.mechanical_status}).`);
+          }
+        }, 0);
       },
       error: () => {
-        this.rmLab.chemical_status = 'PASS';
-        this.rmLab.mechanical_status = 'PASS';
-        if (this.card()?.rm_heat_number) {
-          this.notify.success(`Lab Report "${file.name}" attached — Auto-passing RM QC!`);
-          this.submitRmLabQc('PASS');
-        } else {
-          this.notify.success(`Lab report "${file.name}" attached.`);
-        }
+        setTimeout(() => {
+          this.rmLab.chemical_status = 'PASS';
+          this.rmLab.mechanical_status = 'PASS';
+          if (this.card()?.rm_heat_number) {
+            this.notify.success(`Lab Report "${file.name}" attached — Auto-passing RM QC!`);
+            this.submitRmLabQc('PASS');
+          } else {
+            this.notify.success(`Lab report "${file.name}" attached.`);
+          }
+        }, 0);
       },
     });
   }
@@ -1936,6 +1986,29 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
       ? `${labSummary} — ${this.qcForm.defect_reason}`
       : labSummary;
     this.submitQc('RM_QC', decision);
+  }
+
+  onCmmReportSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    this.api.post<any>(`route-cards/${this.cardId}/parse-cmm-report`, formData).subscribe({
+      next: (res) => {
+        this.qcForm.dimension_notes = res.summary || 'CMM Report checked';
+        if (res.passed) {
+          this.notify.success(`${res.summary} — Auto-passing Final QC!`);
+          this.submitQc('FINAL_INSPECTION', 'PASS');
+        } else {
+          this.notify.error(`${res.summary} — Out of tolerance detected!`);
+        }
+      },
+      error: (err) => this.notify.error(err?.error?.error || 'Failed to parse CMM report PDF'),
+    });
+    input.value = '';
   }
 
   submitQc(qcGate: string, decision: string): void {

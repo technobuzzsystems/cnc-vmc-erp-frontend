@@ -26,17 +26,35 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
       </div>
 
       <!-- Filter Bar -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
-        <input [(ngModel)]="search" (ngModelChange)="loadInquiries()" placeholder="Search quote code, part, customer..." class="flex-1 min-w-[220px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
-        <select [(ngModel)]="statusFilter" (ngModelChange)="loadInquiries()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm">
-          <option value="">All Statuses</option>
-          <option value="Draft">Draft</option>
-          <option value="Estimated">Estimated</option>
-          <option value="Quoted">Quoted</option>
-          <option value="Revised">Revised</option>
-          <option value="Approved">Approved</option>
-          <option value="Converted">Converted</option>
-        </select>
+      <div class="space-y-2">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
+          <input [(ngModel)]="search" (ngModelChange)="loadInquiries()" placeholder="Search quote code, part, customer..." class="flex-1 min-w-[220px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
+          <select [(ngModel)]="statusFilter" (ngModelChange)="loadInquiries()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm">
+            <option value="">All Statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Estimated">Estimated</option>
+            <option value="Quoted">Quoted</option>
+            <option value="Revised">Revised</option>
+            <option value="Approved">Approved</option>
+            <option value="Converted">Converted</option>
+          </select>
+          <button
+            type="button"
+            (click)="printSelectedTogether()"
+            [ngClass]="selectedQuoteIds().length >= 2 ? 'bg-slate-800 hover:bg-slate-900 text-white shadow-sm' : 'bg-slate-300 text-white hover:bg-slate-400'"
+            class="px-4 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Print selected together{{ selectedQuoteIds().length > 0 ? ' (' + selectedQuoteIds().length + ')' : '' }}
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p class="text-xs text-slate-500">Tick two or more quotations of the same customer to print them on one sheet.</p>
+          @if (selectedQuoteIds().length > 0) {
+            <button type="button" (click)="clearSelectedQuotes()" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">
+              Clear selected ({{ selectedQuoteIds().length }})
+            </button>
+          }
+        </div>
       </div>
 
       <!-- Table -->
@@ -45,7 +63,9 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
           <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
               <tr>
+                <th class="px-3 py-3 w-10"></th>
                 <th class="px-4 py-3">Quote No</th>
+                <th class="px-4 py-3">Date</th>
                 <th class="px-4 py-3">Customer</th>
                 <th class="px-4 py-3">Part / Material</th>
                 <th class="px-4 py-3">Qty</th>
@@ -56,7 +76,15 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
             </thead>
             <tbody class="divide-y divide-slate-100">
               @for (inq of inquiries(); track inq.id) {
-                <tr class="hover:bg-slate-50/70">
+                <tr class="hover:bg-slate-50/70" [class.bg-indigo-50/40]="isQuoteSelected(inq.id)">
+                  <td class="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      [checked]="isQuoteSelected(inq.id)"
+                      (change)="toggleQuoteSelection(inq, $event)"
+                      class="w-4 h-4 rounded border-slate-300 text-emerald-600 cursor-pointer"
+                    />
+                  </td>
                   <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
                     @if (isAdmin()) {
                       <button
@@ -71,6 +99,14 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                       <span>{{ inq.inquiry_code }}</span>
                     }
                     <span class="text-[11px] font-medium text-slate-400 ml-1">Rev {{ inq.revision_no || 1 }}</span>
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    @if (getQuotationActivityDate(inq); as actDate) {
+                      <div class="font-semibold text-slate-800 text-xs">{{ actDate | date: 'dd MMM yyyy' }}</div>
+                      <div class="text-[11px] text-slate-400">{{ actDate | date: 'hh:mm a' }}</div>
+                    } @else {
+                      <span class="text-slate-400">—</span>
+                    }
                   </td>
                   <td class="px-4 py-3">
                     <div class="font-semibold text-slate-800">{{ inq.company_name || inq.customer_name || '—' }}</div>
@@ -124,7 +160,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">No quotations found.</td></tr>
+                <tr><td colspan="9" class="px-4 py-10 text-center text-slate-400">No quotations found.</td></tr>
               }
             </tbody>
           </table>
@@ -2570,6 +2606,102 @@ export class InquiriesComponent implements OnInit {
         },
         error: () => runConversion(),
       });
+  }
+
+  selectedQuoteIds = signal<number[]>([]);
+
+  private quoteCustomerKey(inq: any): string {
+    if (inq?.customer_id) return `id:${inq.customer_id}`;
+    return `name:${String(inq?.customer?.company_name || inq?.company_name || inq?.customer_name || '').trim().toLowerCase()}`;
+  }
+
+  private quoteCustomerName(inq: any): string {
+    return inq?.customer?.company_name || inq?.company_name || inq?.customer_name || 'Unknown Customer';
+  }
+
+  isQuoteSelected(id: number): boolean {
+    return this.selectedQuoteIds().includes(id);
+  }
+
+  clearSelectedQuotes(): void {
+    this.selectedQuoteIds.set([]);
+  }
+
+  toggleQuoteSelection(inq: any, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const checked = input.checked;
+    const currentIds = this.selectedQuoteIds();
+
+    if (!checked) {
+      this.selectedQuoteIds.set(currentIds.filter((id) => id !== inq.id));
+      return;
+    }
+
+    const existing = this.inquiries().filter((q) => currentIds.includes(q.id));
+    if (existing.length > 0 && this.quoteCustomerKey(inq) !== this.quoteCustomerKey(existing[0])) {
+      input.checked = false;
+      this.dialogs.alert({
+        title: 'Customers Are Different',
+        message: `You selected "${this.quoteCustomerName(inq)}", which is different from "${this.quoteCustomerName(existing[0])}". Please select quotations of the same customer only.`,
+        tone: 'warning',
+        confirmText: 'OK',
+      }).subscribe();
+      return;
+    }
+
+    if (!currentIds.includes(inq.id)) {
+      this.selectedQuoteIds.set([...currentIds, inq.id]);
+    }
+  }
+
+  printSelectedTogether(): void {
+    const ids = this.selectedQuoteIds();
+    const selected = this.inquiries().filter((q) => ids.includes(q.id));
+    if (selected.length < 2) {
+      this.dialogs.alert({
+        title: 'Select Quotations',
+        message: 'Please tick two or more quotations of the same customer to print them together.',
+        tone: 'primary',
+        confirmText: 'OK',
+      }).subscribe();
+      return;
+    }
+
+    const firstKey = this.quoteCustomerKey(selected[0]);
+    const mismatch = selected.find((q) => this.quoteCustomerKey(q) !== firstKey);
+    if (mismatch) {
+      this.dialogs.alert({
+        title: 'Customers Are Different',
+        message: 'Selected customers are different. Please select quotations of the same customer only.',
+        tone: 'warning',
+        confirmText: 'OK',
+      }).subscribe();
+      return;
+    }
+
+    const custName = this.quoteCustomerName(selected[0]);
+    this.api.openPdf(`pdf/quotations-merged?ids=${ids.join(',')}`, `Merged Quotation — ${custName}`);
+  }
+
+  getQuotationActivityDate(inq: any): Date | null {
+    const candidates: any[] = [
+      inq?.updatedAt,
+      inq?.updated_at,
+      inq?.approved_at,
+      inq?.latest_estimation?.updatedAt,
+      inq?.latest_estimation?.updated_at,
+      inq?.latest_estimation?.createdAt,
+      inq?.latest_estimation?.created_at,
+      inq?.createdAt,
+      inq?.created_at,
+    ];
+    let latestTs = 0;
+    for (const val of candidates) {
+      if (!val) continue;
+      const t = new Date(val).getTime();
+      if (!Number.isNaN(t) && t > latestTs) latestTs = t;
+    }
+    return latestTs > 0 ? new Date(latestTs) : null;
   }
 
   openPdf(inquiryId: number): void {

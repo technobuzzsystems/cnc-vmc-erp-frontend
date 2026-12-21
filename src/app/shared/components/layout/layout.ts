@@ -188,12 +188,20 @@ export class SidebarIconComponent {
 
         <div class="flex flex-col h-full overflow-hidden">
           <!-- Brand Logo -->
-          <div class="sidebar-logo h-[76px] px-3 flex items-center justify-center border-b border-sidebar-hover shrink-0">
+          <div class="sidebar-logo h-[76px] px-4 flex items-center gap-3 border-b border-sidebar-hover shrink-0">
             <img
-              src="assets/ultramode-logo.png"
+              src="/ultramode-mark.png"
               alt="ULTRAMODE ENGINEERING"
-              class="w-full h-12 object-contain bg-white rounded-xl px-2.5 py-1.5 shadow-sm"
+              class="w-10 h-10 object-contain shrink-0"
             />
+            <div class="sidebar-brand-text min-w-0 flex flex-col">
+              <span class="text-[15px] font-extrabold tracking-wider text-white leading-tight uppercase truncate">
+                ULTRAMODE
+              </span>
+              <span class="text-[10px] font-semibold tracking-[0.22em] text-amber-400/90 leading-tight uppercase mt-0.5 truncate">
+                ENGINEERING
+              </span>
+            </div>
           </div>
 
           <!-- Navigation -->

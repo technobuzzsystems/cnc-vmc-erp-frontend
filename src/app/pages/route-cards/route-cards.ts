@@ -66,7 +66,6 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
           </button>
         }
       </div>
-
       <!-- Search Bar -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
         <input [(ngModel)]="search" (ngModelChange)="onSearchChange()" placeholder="Search Job Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-0 px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
@@ -137,6 +136,7 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
             <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
               <tr>
                 <th class="px-4 py-3">Job Card</th>
+                <th class="px-4 py-3">Date</th>
                 <th class="px-4 py-3">Customer / PO</th>
                 <th class="px-4 py-3">Part / Material</th>
                 <th class="px-4 py-3">Machine Execution Time</th>
@@ -152,6 +152,14 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
                 <tr class="hover:bg-slate-50/70">
                   <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
                     <a [routerLink]="['/job-cards', rc.id]" class="text-emerald-700 hover:underline">{{ rc.route_card_no }}</a>
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    @if (getJobCardActivityDate(rc); as actDate) {
+                      <div class="font-semibold text-slate-800 text-xs">{{ actDate | date: 'dd MMM yyyy' }}</div>
+                      <div class="text-[11px] text-slate-400">{{ actDate | date: 'hh:mm a' }}</div>
+                    } @else {
+                      <span class="text-slate-400">—</span>
+                    }
                   </td>
                   <td class="px-4 py-3">
                     <div class="font-semibold text-slate-800">{{ rc.customer?.company_name || rc.customer_name || '—' }}</div>
@@ -243,7 +251,7 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
       <!-- Create Job Card Modal -->
       @if (showCreate()) {
         <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+          <div class="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between">
               <h2 class="text-lg font-extrabold text-slate-900">Create New Job Card</h2>
               <button (click)="showCreate.set(false)" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
@@ -356,122 +364,279 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
               </div>
             </div>
 
-            <!-- Optional Process Checkboxes + In-House / Vendor -->
-            <div class="space-y-2.5 border-t pt-3">
-              <p class="text-xs font-bold uppercase text-slate-500">Optional Processes (Check what applies to this job)</p>
+            <!-- Multi-Pass Process Flow Builder (Same as Quotation Step 2) -->
+            <div class="space-y-3 border-t pt-3">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">Click to Add Process Step (Can Be Added Multiple Times)</p>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" (click)="addFlowStep('CNC_QC')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                    + Add CNC
+                  </button>
+                  <button type="button" (click)="addFlowStep('VMC_QC')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer">
+                    + Add VMC
+                  </button>
+                  <button type="button" (click)="addFlowStep('HEAT_TREATMENT')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+                    + Add Heat Treat
+                  </button>
+                  <button type="button" (click)="addFlowStep('RUSTING')" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer">
+                    + Add Rusting
+                  </button>
+                  <button type="button" (click)="addFlowStep('COATING')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                    + Add Coating
+                  </button>
+                  <button type="button" (click)="addFlowStep('ROUGHING')" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+                    + Roughing
+                  </button>
+                  <button type="button" (click)="addFlowStep('MILLING')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                    + Milling
+                  </button>
+                  <button type="button" (click)="addFlowStep('LASER_CUTTING')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                    + Laser Cutting
+                  </button>
+                  <button type="button" (click)="addFlowStep('WATERJET_CUTTING')" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer">
+                    + Waterjet Cutting
+                  </button>
+                  <button type="button" (click)="addFlowStep('PROFILE_CUTTING')" class="px-3 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold cursor-pointer">
+                    + Profile Cutting
+                  </button>
+                  <button type="button" (click)="addFlowStep('CUSTOM')" class="px-3 py-1.5 rounded-lg bg-white border-2 border-dashed border-indigo-400 text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold cursor-pointer">
+                    + Custom Process
+                  </button>
+                </div>
+              </div>
 
-              <!-- Heat Treatment -->
-              <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="form.heat_treatment_required" />
-                  Heat Treatment Required?
-                </label>
-                @if (form.heat_treatment_required) {
-                  <div class="grid grid-cols-2 gap-2 text-xs">
-                    <select [(ngModel)]="form.heat_treatment_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="IN_HOUSE">In-House</option>
-                      <option value="VENDOR">Outsourced (Vendor)</option>
-                    </select>
-                    @if (form.heat_treatment_mode === 'VENDOR') {
-                      <select [(ngModel)]="form.heat_treatment_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                        <option value="">Select HT Vendor</option>
-                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
-                      </select>
-                    } @else {
-                      <input [(ngModel)]="form.heat_treatment_department" placeholder="In-House Furnace / Dept" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+              <!-- Fixed Start Indicator -->
+              <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 px-1">
+                <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Fixed Start</span>
+                <span>Quote / PO → Raw Material + R.M. QC</span>
+              </div>
+
+              <!-- Ordered Multi-Pass Process Steps -->
+              <div class="space-y-2.5">
+                @for (step of flowSteps(); track step.uid; let i = $index) {
+                  <div class="p-3 rounded-xl border space-y-2 transition-all" [ngClass]="flowCardBorderClass(step.stage)">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                          {{ i + 1 }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold shrink-0" [ngClass]="flowBadgeClass(step.stage)">
+                          {{ processLabel(step.stage) }}
+                        </span>
+                        <input
+                          [(ngModel)]="step.label"
+                          placeholder="Operation name (e.g. CNC Roughing / Op-1)"
+                          class="flex-1 min-w-[140px] px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      <div class="flex items-center gap-1 text-[11px] shrink-0">
+                        <button
+                          type="button"
+                          (click)="moveFlowStep(i, -1)"
+                          [disabled]="i === 0"
+                          class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold cursor-pointer"
+                          title="Move Step Up"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          (click)="moveFlowStep(i, 1)"
+                          [disabled]="i === flowSteps().length - 1"
+                          class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold cursor-pointer"
+                          title="Move Step Down"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          (click)="duplicateFlowStep(i)"
+                          class="px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold cursor-pointer"
+                          title="Repeat this process again"
+                        >
+                          + Repeat
+                        </button>
+                        <button
+                          type="button"
+                          (click)="removeFlowStep(i)"
+                          class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold cursor-pointer"
+                          title="Remove step"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (step.stage === 'HEAT_TREATMENT') {
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.sub_type" class="px-2.5 py-1.5 border rounded-lg bg-white font-semibold">
+                          <option value="Quenching and Tempering">Quenching and Tempering</option>
+                          <option value="Stress Relieving">Stress Relieving</option>
+                          <option value="Hardening">Hardening</option>
+                          <option value="Annealing">Annealing</option>
+                          <option value="Carburising">Carburising</option>
+                          <option value="Induction Hardening">Induction Hardening</option>
+                          <option value="Nitriding">Nitriding</option>
+                          <option value="Custom">Custom (Manual)</option>
+                        </select>
+                        <input
+                          [(ngModel)]="step.department"
+                          placeholder="Hardness / Depth (e.g. 28-34 HRC, 1.2mm)"
+                          class="px-2.5 py-1.5 border rounded-lg bg-white"
+                        />
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                          <option value="IN_HOUSE">Mode: In-House</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select HT Vendor (Optional)</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <div class="px-2.5 py-1.5 border rounded-lg bg-amber-50 text-amber-800 font-semibold">In-House Furnace</div>
+                        }
+                        <div class="sm:col-span-2 mt-1 p-2.5 rounded-lg bg-white border border-amber-200 space-y-2">
+                          <div class="flex flex-wrap items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold uppercase text-amber-800">Heat Treatment Sub-Processes Flow</span>
+                            <div class="flex flex-wrap gap-1">
+                              <button type="button" (click)="addHtSubStep(step, 'Quenching and Tempering')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Quenching &amp; Tempering</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Stress Relieving')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Stress Relieving</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Hardening')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Hardening</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Annealing')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Annealing</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Carburising')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Carburising</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Induction Hardening')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Induction</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Nitriding')" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">+ Nitriding</button>
+                              <button type="button" (click)="addHtSubStep(step, 'Custom')" class="px-1.5 py-0.5 rounded border border-dashed border-amber-400 text-amber-900 text-[10px] font-bold cursor-pointer">+ Custom</button>
+                            </div>
+                          </div>
+                          @if (step.ht_sub_steps?.length) {
+                            <div class="space-y-1.5">
+                              @for (sub of step.ht_sub_steps; track sub.uid; let si = $index) {
+                                <div class="flex flex-wrap items-center gap-1.5 bg-amber-50/50 p-1.5 rounded-lg border border-amber-100">
+                                  <span class="text-[10px] font-extrabold text-amber-900 w-4">{{ si + 1 }}.</span>
+                                  <input [(ngModel)]="sub.name" placeholder="HT Process Name" class="flex-1 min-w-[120px] px-2 py-1 border rounded bg-white text-[11px] font-bold" />
+                                  <input [(ngModel)]="sub.spec" placeholder="Hardness / Depth" class="w-36 px-2 py-1 border rounded bg-white text-[11px]" />
+                                  <button type="button" (click)="moveHtSubStep(step, si, -1)" [disabled]="si === 0" class="px-1.5 py-0.5 rounded border bg-white text-[10px] font-bold disabled:opacity-40 cursor-pointer">↑</button>
+                                  <button type="button" (click)="moveHtSubStep(step, si, 1)" [disabled]="si === step.ht_sub_steps.length - 1" class="px-1.5 py-0.5 rounded border bg-white text-[10px] font-bold disabled:opacity-40 cursor-pointer">↓</button>
+                                  <button type="button" (click)="removeHtSubStep(step, si)" class="px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50 text-rose-700 text-[10px] font-bold cursor-pointer">✕</button>
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    } @else if (step.stage === 'RUSTING') {
+                      <div class="grid grid-cols-3 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.sub_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="Anti-Rust Oil Dip">Anti-Rust Oil Dip</option>
+                          <option value="De-Rusting / Pickling">De-Rusting / Pickling</option>
+                          <option value="Rust Preventive Treatment">Rust Preventive</option>
+                          <option value="Passivation">Passivation</option>
+                          <option value="Shot Blasting / Rust Removal">Shot Blasting</option>
+                        </select>
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="IN_HOUSE">In-House</option>
+                          <option value="VENDOR">Outsourced (Vendor)</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select Vendor</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="In-House Bay" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                      </div>
+                    } @else if (step.stage === 'COATING') {
+                      <div class="grid grid-cols-3 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.sub_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="Black Oxide">Black Oxide</option>
+                          <option value="Zinc Plating">Zinc Plating</option>
+                          <option value="Hard Chrome">Hard Chrome</option>
+                          <option value="Nickel Plating">Nickel Plating</option>
+                          <option value="Anodizing">Anodizing</option>
+                          <option value="Powder Coating">Powder Coating</option>
+                          <option value="Phosphating">Phosphating</option>
+                        </select>
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="VENDOR">Outsourced (Vendor)</option>
+                          <option value="IN_HOUSE">In-House</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select Vendor</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="In-House Shop" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                      </div>
+                    } @else if (step.stage === 'LASER_CUTTING' || step.stage === 'WATERJET_CUTTING' || step.stage === 'PROFILE_CUTTING') {
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pl-8">
+                        <div class="px-2.5 py-1.5 border rounded-lg bg-rose-50 text-rose-800 font-bold flex items-center">
+                          Outsourced (Vendor)
+                        </div>
+                        <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="">Select Vendor (Optional)</option>
+                          @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                        </select>
+                        <select [(ngModel)]="step.pricing_basis" class="px-2.5 py-1.5 border rounded-lg bg-white font-bold">
+                          <option value="AREA_MM">Pricing: Area / Length (mm)</option>
+                          <option value="HOURLY">Pricing: Hourly (₹/hr)</option>
+                          <option value="DIRECT">Pricing: Direct ₹</option>
+                        </select>
+                      </div>
+                    } @else if (step.stage === 'ROUGHING' || step.stage === 'MILLING' || step.stage === 'CUSTOM') {
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pl-8">
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="IN_HOUSE">Mode: In-House</option>
+                          <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select Vendor</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="In-House Bay / Machine" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                        <select [(ngModel)]="step.pricing_basis" class="px-2.5 py-1.5 border rounded-lg bg-white font-bold">
+                          <option value="HOURLY">Pricing: Hourly (₹/hr)</option>
+                          <option value="AREA_MM">Pricing: Area / Length (mm)</option>
+                          <option value="DIRECT">Pricing: Direct ₹</option>
+                        </select>
+                      </div>
                     }
+                  </div>
+                } @empty {
+                  <div class="p-6 rounded-xl border-2 border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    No process steps added yet. Click <strong>+ Add CNC</strong>, <strong>+ Add VMC</strong>, <strong>+ Add Heat Treat</strong>, etc. above to build your flow.
                   </div>
                 }
               </div>
 
-              <!-- Rusting -->
-              <div class="p-3 rounded-xl border border-orange-200 bg-orange-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="form.rusting_required" />
-                  Rusting Required?
-                </label>
-                @if (form.rusting_required) {
-                  <div class="grid grid-cols-3 gap-2 text-xs">
-                    <select [(ngModel)]="form.rusting_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="Anti-Rust Oil Dip">Anti-Rust Oil Dip</option>
-                      <option value="De-Rusting / Pickling">De-Rusting / Pickling</option>
-                      <option value="Rust Preventive Treatment">Rust Preventive</option>
-                      <option value="Passivation">Passivation</option>
-                      <option value="Shot Blasting / Rust Removal">Shot Blasting</option>
-                    </select>
-                    <select [(ngModel)]="form.rusting_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="IN_HOUSE">In-House</option>
-                      <option value="VENDOR">Outsourced (Vendor)</option>
-                    </select>
-                    @if (form.rusting_mode === 'VENDOR') {
-                      <select [(ngModel)]="form.rusting_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                        <option value="">Select Vendor</option>
-                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
-                      </select>
-                    } @else {
-                      <input [(ngModel)]="form.rusting_department" placeholder="In-House Anti-Rust Bay" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+              <!-- Fixed End Indicator + Live Route Preview -->
+              <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 px-1">
+                <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Fixed End</span>
+                <span>Final Inspection → Marking → Dispatch</span>
+              </div>
+
+              @if (flowSteps().length > 0) {
+                <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs space-y-1">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800 block">Final Process Route Preview ({{ flowSteps().length }} Steps)</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[11px]">R.M. + QC</span>
+                    <span class="text-slate-400 font-bold">→</span>
+                    @for (st of flowSteps(); track st.uid; let i = $index) {
+                      <span class="px-2 py-0.5 rounded font-bold text-[11px]" [ngClass]="flowBadgeClass(st.stage)">
+                        {{ i + 1 }}. {{ st.label || processLabel(st.stage) }}
+                      </span>
+                      <span class="text-slate-400 font-bold">→</span>
                     }
+                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[11px]">Final QC &amp; Dispatch</span>
                   </div>
-                }
-              </div>
-
-              <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="form.cnc_required" />
-                  CNC Required?
-                </label>
-              </div>
-              <div class="p-3 rounded-xl border border-violet-200 bg-violet-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="form.vmc_required" />
-                  VMC Required?
-                </label>
-              </div>
-
-              <!-- Coating -->
-              <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
-                <label class="flex items-center gap-2 font-bold text-sm text-slate-800 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="form.coating_required" />
-                  Coating Required?
-                </label>
-                @if (form.coating_required) {
-                  <div class="grid grid-cols-3 gap-2 text-xs">
-                    <select [(ngModel)]="form.coating_type" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="Black Oxide">Black Oxide</option>
-                      <option value="Zinc Plating">Zinc Plating</option>
-                      <option value="Hard Chrome">Hard Chrome</option>
-                      <option value="Nickel Plating">Nickel Plating</option>
-                      <option value="Anodizing">Anodizing</option>
-                      <option value="Powder Coating">Powder Coating</option>
-                      <option value="Phosphating">Phosphating</option>
-                    </select>
-                    <select [(ngModel)]="form.coating_mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                      <option value="VENDOR">Outsourced (Vendor)</option>
-                      <option value="IN_HOUSE">In-House</option>
-                    </select>
-                    @if (form.coating_mode === 'VENDOR') {
-                      <select [(ngModel)]="form.coating_vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
-                        <option value="">Select Vendor</option>
-                        @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
-                      </select>
-                    } @else {
-                      <input [(ngModel)]="form.coating_department" placeholder="In-House Coating Shop" class="px-2.5 py-1.5 border rounded-lg bg-white" />
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-
-            <div class="space-y-2 border-t pt-3">
-              <p class="text-xs font-bold uppercase text-slate-500">Process order</p>
-              <p class="text-[11px] text-slate-500">Quote, raw material, final inspection, marking, and dispatch stay fixed. These steps run after raw material, in the order below.</p>
-              @for (key of form.process_sequence; track key; let i = $index) {
-                <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs">
-                  <span class="font-semibold text-slate-700">{{ i + 1 }}. {{ processLabel(key) }}</span>
-                  <span class="flex gap-1">
-                    <button type="button" (click)="moveProcess(i, -1)" [disabled]="i === 0" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Up</button>
-                    <button type="button" (click)="moveProcess(i, 1)" [disabled]="i === form.process_sequence.length - 1" class="px-2 py-0.5 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer">Down</button>
-                  </span>
                 </div>
               }
             </div>
@@ -678,8 +843,155 @@ export class RouteCardsComponent implements OnInit {
     release_immediately: true,
   };
 
+  flowSteps = signal<any[]>([]);
+  private stepUidCounter = 0;
+
   processLabel(key: string): string {
-    return this.stages.find((stage) => stage.key === key)?.shortLabel || key;
+    return this.stages.find((stage) => stage.key === key)?.shortLabel || this.stageDefaultName(key);
+  }
+
+  private stageDefaultName(stage: string): string {
+    switch (stage) {
+      case 'HEAT_TREATMENT':
+        return 'Heat Treatment';
+      case 'RUSTING':
+        return 'Rusting';
+      case 'CNC_QC':
+        return 'CNC';
+      case 'VMC_QC':
+        return 'VMC';
+      case 'COATING':
+        return 'Coating';
+      case 'ROUGHING':
+        return 'Roughing';
+      case 'MILLING':
+        return 'Milling';
+      case 'LASER_CUTTING':
+        return 'Laser Cutting';
+      case 'WATERJET_CUTTING':
+        return 'Waterjet Cutting';
+      case 'PROFILE_CUTTING':
+        return 'Profile Cutting';
+      case 'CUSTOM':
+        return 'Custom Process';
+      default:
+        return stage;
+    }
+  }
+
+  private nextStepUid(stage: string): string {
+    this.stepUidCounter += 1;
+    return `step_${Date.now()}_${this.stepUidCounter}_${stage.toLowerCase()}`;
+  }
+
+  flowBadgeClass(key: string): string {
+    switch (key) {
+      case 'HEAT_TREATMENT':
+        return 'bg-amber-100 text-amber-800';
+      case 'RUSTING':
+        return 'bg-orange-100 text-orange-800';
+      case 'CNC_QC':
+        return 'bg-indigo-100 text-indigo-800';
+      case 'VMC_QC':
+        return 'bg-violet-100 text-violet-800';
+      case 'COATING':
+        return 'bg-emerald-100 text-emerald-800';
+      default:
+        return 'bg-slate-100 text-slate-700';
+    }
+  }
+
+  flowCardBorderClass(stage: string): string {
+    switch (stage) {
+      case 'CNC_QC':
+        return 'border-indigo-200 bg-indigo-50/40';
+      case 'VMC_QC':
+        return 'border-violet-200 bg-violet-50/40';
+      case 'HEAT_TREATMENT':
+        return 'border-amber-200 bg-amber-50/40';
+      case 'RUSTING':
+        return 'border-orange-200 bg-orange-50/40';
+      case 'COATING':
+        return 'border-emerald-200 bg-emerald-50/40';
+      default:
+        return 'border-slate-200 bg-slate-50/40';
+    }
+  }
+
+  addFlowStep(stage: string): void {
+    const existing = this.flowSteps();
+    const count = existing.filter((s) => s.stage === stage).length;
+    const compulsoryVendor = ['LASER_CUTTING', 'WATERJET_CUTTING', 'PROFILE_CUTTING'].includes(stage);
+    const newStep = {
+      step_no: existing.length + 1,
+      uid: this.nextStepUid(stage),
+      stage,
+      label: `${this.stageDefaultName(stage)} #${count + 1}`,
+      mode: compulsoryVendor || stage === 'COATING' ? 'VENDOR' : 'IN_HOUSE',
+      sub_type:
+        stage === 'HEAT_TREATMENT'
+          ? 'Quenching and Tempering'
+          : stage === 'RUSTING'
+            ? 'Anti-Rust Oil Dip'
+            : stage === 'COATING'
+              ? 'Black Oxide'
+              : null,
+      pricing_basis: compulsoryVendor ? 'AREA_MM' : stage === 'ROUGHING' || stage === 'MILLING' || stage === 'CUSTOM' ? 'HOURLY' : 'DIRECT',
+      vendor_id: '',
+      department: '',
+    };
+    this.flowSteps.set([...existing, newStep]);
+  }
+
+  duplicateFlowStep(index: number): void {
+    const existing = [...this.flowSteps()];
+    const src = existing[index];
+    if (!src) return;
+    const count = existing.filter((s) => s.stage === src.stage).length;
+    const clone = {
+      ...src,
+      uid: this.nextStepUid(src.stage),
+      label: `${this.stageDefaultName(src.stage)} #${count + 1}`,
+    };
+    existing.splice(index + 1, 0, clone);
+    this.flowSteps.set(existing.map((s, idx) => ({ ...s, step_no: idx + 1 })));
+  }
+
+  removeFlowStep(index: number): void {
+    const existing = [...this.flowSteps()];
+    existing.splice(index, 1);
+    this.flowSteps.set(existing.map((s, idx) => ({ ...s, step_no: idx + 1 })));
+  }
+
+  moveFlowStep(index: number, delta: number): void {
+    const next = index + delta;
+    const list = [...this.flowSteps()];
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
+    this.flowSteps.set(list.map((s, idx) => ({ ...s, step_no: idx + 1 })));
+  }
+
+  addHtSubStep(step: any, name: string): void {
+    if (!Array.isArray(step.ht_sub_steps)) step.ht_sub_steps = [];
+    step.ht_sub_steps.push({
+      uid: `htsub_${Date.now()}_${++this.stepUidCounter}`,
+      name: name === 'Custom' ? '' : name,
+      spec: '',
+    });
+  }
+
+  moveHtSubStep(step: any, index: number, delta: number): void {
+    if (!Array.isArray(step.ht_sub_steps)) return;
+    const next = index + delta;
+    if (next < 0 || next >= step.ht_sub_steps.length) return;
+    const [item] = step.ht_sub_steps.splice(index, 1);
+    step.ht_sub_steps.splice(next, 0, item);
+  }
+
+  removeHtSubStep(step: any, index: number): void {
+    if (!Array.isArray(step.ht_sub_steps)) return;
+    step.ht_sub_steps.splice(index, 1);
   }
 
   moveProcess(index: number, delta: number): void {
@@ -730,6 +1042,30 @@ export class RouteCardsComponent implements OnInit {
   }
 
   openCreateModal(): void {
+    this.flowSteps.set([
+      {
+        step_no: 1,
+        uid: this.nextStepUid('CNC_QC'),
+        stage: 'CNC_QC',
+        label: 'CNC #1',
+        mode: 'IN_HOUSE',
+        sub_type: null,
+        pricing_basis: 'DIRECT',
+        vendor_id: '',
+        department: '',
+      },
+      {
+        step_no: 2,
+        uid: this.nextStepUid('VMC_QC'),
+        stage: 'VMC_QC',
+        label: 'VMC #1',
+        mode: 'IN_HOUSE',
+        sub_type: null,
+        pricing_basis: 'DIRECT',
+        vendor_id: '',
+        department: '',
+      },
+    ]);
     this.showCreate.set(true);
     this.showStockPopup.set(false);
     this.showQuickAddStock.set(false);
@@ -840,9 +1176,29 @@ export class RouteCardsComponent implements OnInit {
       this.notify.error('Please select a Raw Material Grade');
       return;
     }
-    if (!this.form.cnc_required && !this.form.vmc_required) {
+    const steps = this.flowSteps();
+    if (steps.length === 0) {
+      this.notify.error('Please add at least one process step');
+      return;
+    }
+    const cncRequired = steps.some((s) => s.stage === 'CNC_QC');
+    const vmcRequired = steps.some((s) => s.stage === 'VMC_QC');
+    if (!cncRequired && !vmcRequired) {
       this.notify.error('At least one of CNC or VMC is required');
       return;
+    }
+
+    const htStep = steps.find((s) => s.stage === 'HEAT_TREATMENT');
+    const rustStep = steps.find((s) => s.stage === 'RUSTING');
+    const coatStep = steps.find((s) => s.stage === 'COATING');
+    const seq: string[] = [];
+    for (const st of steps) {
+      if (PROCESS_STAGE_KEYS.includes(st.stage) && !seq.includes(st.stage)) {
+        seq.push(st.stage);
+      }
+    }
+    for (const k of PROCESS_STAGE_KEYS) {
+      if (!seq.includes(k)) seq.push(k);
     }
 
     // Always verify live Raw Material Stock before proceeding to create Job Card!
@@ -862,7 +1218,27 @@ export class RouteCardsComponent implements OnInit {
             return;
           }
 
-          const payload = { ...this.form };
+          const payload: any = {
+            ...this.form,
+            cnc_required: cncRequired,
+            vmc_required: vmcRequired,
+            heat_treatment_required: Boolean(htStep),
+            heat_treatment_mode: htStep?.mode || 'IN_HOUSE',
+            heat_treatment_vendor_id: htStep?.vendor_id || '',
+            heat_treatment_department: htStep?.department || '',
+            rusting_required: Boolean(rustStep),
+            rusting_type: rustStep?.sub_type || 'Anti-Rust Oil Dip',
+            rusting_mode: rustStep?.mode || 'IN_HOUSE',
+            rusting_vendor_id: rustStep?.vendor_id || '',
+            rusting_department: rustStep?.department || '',
+            coating_required: Boolean(coatStep),
+            coating_type: coatStep?.sub_type || 'Black Oxide',
+            coating_mode: coatStep?.mode || 'VENDOR',
+            coating_vendor_id: coatStep?.vendor_id || '',
+            coating_department: coatStep?.department || '',
+            process_sequence: seq,
+            process_flow: { steps },
+          };
           if (!payload.customer_id) delete payload.customer_id;
           if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
           if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
@@ -884,6 +1260,45 @@ export class RouteCardsComponent implements OnInit {
         },
         error: () => this.notify.error('Could not verify Raw Material stock availability'),
       });
+  }
+
+  getJobCardActivityDate(rc: any): Date | null {
+    const candidates: any[] = [
+      rc?.updatedAt,
+      rc?.updated_at,
+      rc?.completed_at,
+      rc?.dispatched_at,
+      rc?.dispatch_assigned_at,
+      rc?.marking_completed_at,
+      rc?.final_signoff_at,
+      rc?.coating_received_at,
+      rc?.coating_sent_at,
+      rc?.vmc_completed_at,
+      rc?.vmc_started_at,
+      rc?.cnc_completed_at,
+      rc?.cnc_started_at,
+      rc?.roughing_completed_at,
+      rc?.roughing_started_at,
+      rc?.rusting_received_at,
+      rc?.rusting_sent_at,
+      rc?.heat_treatment_returned_at,
+      rc?.heat_treatment_sent_at,
+      rc?.rm_issued_at,
+      rc?.createdAt,
+      rc?.created_at,
+    ];
+    if (Array.isArray(rc?.operationLogs)) {
+      for (const op of rc.operationLogs) {
+        candidates.push(op?.ended_at, op?.started_at, op?.updatedAt, op?.createdAt);
+      }
+    }
+    let latestTs = 0;
+    for (const val of candidates) {
+      if (!val) continue;
+      const t = new Date(val).getTime();
+      if (!Number.isNaN(t) && t > latestTs) latestTs = t;
+    }
+    return latestTs > 0 ? new Date(latestTs) : null;
   }
 
   private formatDateTime(val: any): string {

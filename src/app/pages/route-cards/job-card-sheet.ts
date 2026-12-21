@@ -82,24 +82,28 @@ import { environment } from '../../../environments/environment';
           <!-- LEFT: FULL-PAGE PRODUCTION DOCUMENT JOB CARD SHEET -->
           <div class="xl:col-span-8 print-sheet-container">
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 print-sheet">
-              <!-- 1. Company Header (No Logo) + Right Bordered Document Box -->
+              <!-- 1. Company Header (Logo + Name) + Right Bordered Document Box -->
               <div class="flex flex-wrap items-start justify-between gap-4 pb-5">
-                <div class="space-y-0.5 min-w-0">
-                  <h2 class="text-lg sm:text-xl font-black text-[#1b365d] tracking-tight uppercase">
-                    CNC &amp; VMC PRECISION ENGINEERING PVT. LTD.
-                  </h2>
-                  <p class="text-[11px] font-extrabold text-[#b45309] uppercase tracking-wider">
-                    PRECISION CNC &amp; VMC MANUFACTURING
-                  </p>
-                  <p class="text-[11px] text-slate-500 pt-1">
-                    Factory/Office: MIDC Industrial Area, Pune, Maharashtra
-                  </p>
-                  <p class="text-[11px] text-slate-500">
-                    E-Mail: sales&#64;cncvmcerp.com &nbsp;•&nbsp; GSTIN: 27AABCC1234D1Z5
-                  </p>
-                  <p class="text-[11px] text-slate-500">
-                    Phone: +91 9876543210 &nbsp;•&nbsp; State: Maharashtra, Code: 27
-                  </p>
+                <div class="flex items-start gap-4 min-w-0">
+                  <img
+                    src="/ultramode-logo.jpg"
+                    alt="Ultramode Engineering Logo"
+                    class="w-20 h-20 sm:w-24 sm:h-24 object-contain shrink-0 bg-white rounded-md"
+                  />
+                  <div class="space-y-0.5 min-w-0">
+                    <h2 class="text-lg sm:text-xl font-black text-[#1b365d] tracking-tight uppercase">
+                      ULTRAMODE ENGINEERING
+                    </h2>
+                    <p class="text-[11px] text-slate-500 pt-1">
+                      Factory/Office: MIDC Industrial Area, Pune, Maharashtra
+                    </p>
+                    <p class="text-[11px] text-slate-500">
+                      E-Mail: sales&#64;cncvmcerp.com &nbsp;•&nbsp; GSTIN: 27AABCC1234D1Z5
+                    </p>
+                    <p class="text-[11px] text-slate-500">
+                      Phone: +91 9876543210 &nbsp;•&nbsp; State: Maharashtra, Code: 27
+                    </p>
+                  </div>
                 </div>
 
                 <div class="border-2 border-[#1b365d] px-4 py-2.5 text-right min-w-[185px] shrink-0">

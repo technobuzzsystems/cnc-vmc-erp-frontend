@@ -173,7 +173,7 @@ export class SidebarIconComponent {
         [class.-translate-x-[110%]]="!sidebarOpen()"
         [class.sidebar-collapsed]="sidebarCollapsed()"
         [class.md:!w-20]="sidebarCollapsed()"
-        class="no-print fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-all duration-300 ease-in-out md:translate-x-0 flex flex-col overflow-visible shadow-xl"
+        class="no-print fixed inset-y-0 left-0 z-50 w-[280px] max-w-[85vw] bg-sidebar border-r border-sidebar-hover transition-all duration-300 ease-in-out md:translate-x-0 flex flex-col overflow-visible shadow-xl"
       >
         <button
           type="button"
@@ -305,16 +305,22 @@ export class SidebarIconComponent {
         [class.md:pl-[280px]]="!sidebarCollapsed()"
         [class.md:pl-20]="sidebarCollapsed()"
       >
-        <div class="app-header no-print shrink-0 relative z-[80] bg-white border-b border-gray-200 shadow-sm h-[72px] overflow-visible">
-          <header class="w-full h-full flex items-center justify-between px-6">
+        <div class="app-header no-print shrink-0 relative z-[80] bg-white border-b border-gray-200 shadow-sm h-[64px] md:h-[72px] overflow-visible">
+          <header class="w-full h-full flex items-center justify-between px-3 sm:px-6 gap-2">
             <button
               type="button"
               (click)="toggleSidebar()"
-              class="p-2 rounded-lg bg-gray-50 text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors mr-3 shrink-0"
+              class="p-2 rounded-lg bg-gray-50 text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors shrink-0"
               [attr.title]="sidebarToggleTitle()"
             >
               <app-sidebar-icon [icon]="sidebarToggleIcon()" customClass="w-5 h-5"></app-sidebar-icon>
             </button>
+
+            <!-- Mobile Page Title -->
+            <div class="flex md:hidden flex-col min-w-0 flex-1 px-1">
+              <span class="text-sm font-bold text-gray-900 truncate">{{ isDashboardView() ? 'Dashboard' : getPageTitle() }}</span>
+              <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider truncate">ULTRAMODE ENGINEERING</span>
+            </div>
 
             <div class="hidden md:flex items-center gap-6 flex-1">
               <div class="flex flex-col border-r border-gray-200 pr-6 shrink-0">
@@ -367,7 +373,7 @@ export class SidebarIconComponent {
               </div>
             </div>
 
-            <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2 sm:gap-4 md:gap-6 shrink-0">
               <div class="hidden lg:flex items-center gap-4 text-xs font-semibold text-gray-500 border-r border-gray-200 pr-6">
                 <div class="flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-[16px]">calendar_today</span>
@@ -400,7 +406,7 @@ export class SidebarIconComponent {
           </header>
         </div>
 
-        <main class="flex-1 w-full p-6 md:p-8 overflow-y-auto relative">
+        <main class="flex-1 w-full p-3 sm:p-5 md:p-8 overflow-y-auto overflow-x-hidden relative">
           <router-outlet></router-outlet>
         </main>
       </div>

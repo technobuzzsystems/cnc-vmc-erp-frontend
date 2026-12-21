@@ -57,7 +57,7 @@ import { ApiService } from '../../core/services/api.service';
         @let metrics = computeAnalytics(d);
 
         <!-- 6 Analytics KPI Cards -->
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <div class="bg-blue-50/70 rounded-2xl border border-blue-200/80 p-4 shadow-xs flex items-start gap-3">
             <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg shrink-0">📋</div>
             <div class="min-w-0">

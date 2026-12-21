@@ -19,7 +19,7 @@ import { environment } from '../../../environments/environment';
         </div>
       } @else if (card(); as c) {
         <!-- Top Action Header Bar (Matches Hindustan ERP Style — Hidden on Print) -->
-        <div class="no-print bg-white rounded-2xl border border-slate-200 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div class="no-print bg-white rounded-2xl border border-slate-200 px-3.5 sm:px-5 py-3.5 sm:py-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3.5 min-w-0">
             <a
               routerLink="/route-cards"

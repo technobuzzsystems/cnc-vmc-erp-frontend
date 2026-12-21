@@ -1,10 +1,12 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { environment } from '../../../environments/environment';
 import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } from '../../core/constants/role.constants';
 
 @Component({
@@ -14,35 +16,51 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
   template: `
     <div class="space-y-6">
       <!-- Top Header & PDF Buttons -->
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div class="min-w-0">
           <a routerLink="/route-cards" class="text-xs font-bold text-slate-500 hover:text-emerald-700">← Back to Job Cards</a>
           @if (card(); as c) {
-            <h1 class="text-2xl font-bold text-slate-900 mt-1">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1 break-words">
               {{ c.route_card_no }} — {{ c.part_name }}
             </h1>
-            <p class="text-sm text-slate-500">
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
               Customer: <strong>{{ c.customer?.company_name || c.customer_name || '—' }}</strong> • PO: <strong>{{ c.customer_po_no || '—' }}</strong> • Grade: <strong>{{ c.material_grade || '—' }}</strong> • Good Qty: <strong>{{ c.good_qty }} / {{ c.quantity }} Pcs</strong>
             </p>
           }
         </div>
         @if (card(); as c) {
-          <div class="flex flex-wrap gap-2">
-            <a [routerLink]="['/job-cards', c.id]" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">Job Card Sheet</a>
-            <button (click)="api.openPdf('pdf/route-card/' + c.id)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer">Job Card PDF</button>
+          <div class="flex flex-wrap gap-1.5 sm:gap-2">
+            <a [routerLink]="['/job-cards', c.id]" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] sm:text-xs font-bold hover:bg-emerald-700">Job Card Sheet</a>
+            <button (click)="api.openPdf('pdf/route-card/' + c.id)" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] sm:text-xs font-bold hover:bg-slate-800 cursor-pointer">Job Card PDF</button>
             @if (c.heat_treatment_required) {
-              <button (click)="api.openPdf('pdf/job-work-challan/' + c.id + '?type=heat_treatment')" class="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer">HT Challan PDF</button>
+              <button (click)="api.openPdf('pdf/job-work-challan/' + c.id + '?type=heat_treatment')" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-600 text-white text-[11px] sm:text-xs font-bold hover:bg-amber-700 cursor-pointer">HT Challan</button>
             }
             @if (c.rusting_required) {
-              <button (click)="api.openPdf('pdf/job-work-challan/' + c.id + '?type=rusting')" class="px-3 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700 cursor-pointer">Rusting Challan PDF</button>
+              <button (click)="api.openPdf('pdf/job-work-challan/' + c.id + '?type=rusting')" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-orange-600 text-white text-[11px] sm:text-xs font-bold hover:bg-orange-700 cursor-pointer">Rusting Challan</button>
             }
             @if (c.coating_required) {
-              <button (click)="api.openPdf('pdf/job-work-challan/' + c.id + '?type=coating')" class="px-3 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 cursor-pointer">Coating Challan PDF</button>
+              <button (click)="api.openPdf('pdf/job-work-challan/' + c.id + '?type=coating')" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-teal-600 text-white text-[11px] sm:text-xs font-bold hover:bg-teal-700 cursor-pointer">Coating Challan</button>
             }
-            <button (click)="api.openPdf('pdf/qc-certificate/' + c.id)" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer">QC Cert PDF</button>
-            <button (click)="api.openPdf('pdf/dispatch/' + c.id)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer">Dispatch Pack PDF</button>
+            <button (click)="api.openPdf('pdf/qc-certificate/' + c.id)" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] sm:text-xs font-bold hover:bg-indigo-700 cursor-pointer">QC Cert PDF</button>
+            <button (click)="api.openPdf('pdf/dispatch/' + c.id)" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] sm:text-xs font-bold hover:bg-emerald-700 cursor-pointer">Dispatch Pack</button>
             @if (c.invoice_id) {
-              <button (click)="api.openPdf('pdf/invoice/' + c.invoice_id)" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer">GST Invoice PDF</button>
+              <button (click)="api.openPdf('pdf/invoice/' + c.invoice_id)" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-blue-600 text-white text-[11px] sm:text-xs font-bold hover:bg-blue-700 cursor-pointer">GST Invoice</button>
+            }
+            @if (isAdmin() && c.status !== 'COMPLETED' && c.status !== 'SCRAPPED') {
+              <button type="button" (click)="openFlowEditor(c)" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-violet-600 text-white text-[11px] sm:text-xs font-bold hover:bg-violet-700 cursor-pointer">
+                ✎ Edit Flow
+              </button>
+            }
+            @if (isAdmin()) {
+              <button
+                type="button"
+                (click)="confirmDeleteJobCard(c)"
+                [disabled]="!!c.invoice_id"
+                [title]="c.invoice_id ? 'Cannot delete invoiced Job Card' : 'Delete Job Card'"
+                class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] sm:text-xs font-bold hover:bg-rose-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Delete
+              </button>
             }
           </div>
         }
@@ -50,51 +68,51 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
 
       @if (card(); as c) {
         <!-- 11-Stage Visual Progress Bar -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
-          <div class="flex items-center gap-2 min-w-[960px]">
-            @for (st of cardStages(c); track st.key) {
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-sm overflow-x-auto snap-x">
+          <div class="flex items-center gap-2 min-w-[780px] sm:min-w-[920px]">
+            @for (st of cardStages(c); track st.uid || st.key) {
               <div
-                class="flex-1 p-2.5 rounded-xl border text-center transition-all"
+                class="flex-1 p-2 sm:p-2.5 rounded-xl border text-center transition-all snap-start"
                 [ngClass]="getStagePillClass(c, st)"
               >
                 <div class="text-[10px] font-bold opacity-85">
                   @if (isStageSkipped(c, st.key)) { SKIPPED } @else { Stage {{ st.order }} }
                 </div>
-                <div class="text-xs font-bold truncate mt-0.5">{{ st.shortLabel }}</div>
+                <div class="text-[11px] sm:text-xs font-bold truncate mt-0.5">{{ st.shortLabel }}</div>
               </div>
             }
           </div>
         </div>
 
-        <!-- Tabs (Clean ngClass — no white-on-white collision!) -->
-        <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <!-- Tabs (scrollable single row on mobile) -->
+        <div class="flex flex-nowrap sm:flex-wrap gap-2 border-b border-slate-200 pb-3 overflow-x-auto -mx-1 px-1">
           <button
             (click)="activeTab.set('workflow')"
             [ngClass]="activeTab() === 'workflow' ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
-            class="px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Stage Execution
           </button>
           <button
             (click)="activeTab.set('inout')"
             [ngClass]="activeTab() === 'inout' ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
-            class="px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            Process IN / OUT Ledger ({{ (c.processMovements || []).length }})
+            IN / OUT Ledger ({{ (c.processMovements || []).length }})
           </button>
           <button
             (click)="loadTraceability()"
             [ngClass]="activeTab() === 'traceability' ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
-            class="px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Batch Traceability
           </button>
           <button
             (click)="loadCosting()"
             [ngClass]="activeTab() === 'costing' ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
-            class="px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            Actual vs. Estimated Costing
+            Actual vs. Estimated
           </button>
         </div>
 
@@ -514,6 +532,35 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                         <label class="block text-xs font-bold text-slate-700 mb-1">Process Cost (₹)</label>
                         <input type="number" [(ngModel)]="procInForm.cost" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
                       </div>
+                      @if (c.current_stage === 'HEAT_TREATMENT') {
+                        <div class="sm:col-span-4 p-3 rounded-xl bg-white border border-amber-200 space-y-2">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p class="text-xs font-extrabold text-amber-900">Hardness Test Report / HT Test Certificate (PDF / Image)</p>
+                              <p class="text-[11px] text-slate-500">Upload vendor test certificate (e.g. Rexel Heat PDF) to attach it to this Job Card &amp; auto-check hardness vs spec.</p>
+                            </div>
+                            <label class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer shrink-0">
+                              {{ htUploading() ? 'Reading Cert...' : '📄 Upload Hardness Report' }}
+                              <input type="file" accept=".pdf,.png,.jpg,.jpeg" class="hidden" [disabled]="htUploading()" (change)="onHardnessReportSelected($event)" />
+                            </label>
+                          </div>
+                          @if (htReportResult(); as hr) {
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-bold border"
+                              [ngClass]="hr.passed === true ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : hr.passed === false ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-slate-50 border-slate-200 text-slate-700'">
+                              <span>
+                                {{ hr.passed === true ? '✓' : hr.passed === false ? '⚠' : '📎' }} {{ hr.summary }}
+                                @if (hr.ocrUsed) { <span class="ml-1 text-[10px] font-semibold opacity-75">(OCR)</span> }
+                              </span>
+                              <a [href]="getFileUrl(hr.file_path)" target="_blank" class="underline shrink-0">Open Certificate →</a>
+                            </div>
+                          } @else if (c.heat_treatment_cert_url) {
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                              <span>✓ HT Test Certificate Attached{{ c.heat_treatment_cert_no ? (' (#' + c.heat_treatment_cert_no + ')') : '' }}</span>
+                              <a [href]="getFileUrl(c.heat_treatment_cert_url)" target="_blank" class="underline shrink-0">Open Certificate →</a>
+                            </div>
+                          }
+                        </div>
+                      }
                       <div class="sm:col-span-4">
                         <label class="block text-xs font-bold text-slate-700 mb-1">IN Receipt Remarks (Achieved Hardness / Finish / Condition)</label>
                         <input [(ngModel)]="procInForm.remarks" placeholder="e.g. 54 HRC achieved, all pieces received OK" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
@@ -719,75 +766,223 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
               }
 
               <!-- Stage 8: Final Inspection (Admin Only) -->
-              <!-- Single Active Custom Process Step Execution -->
+              <!-- Single Active Custom / Repeated Process Step Execution -->
               @if (getActiveCustomStep(c); as step) {
                 @let st = customStepStates()[step.uid] || 'PENDING';
-                <div class="bg-white rounded-2xl border border-indigo-200 p-5 space-y-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
-                        Step {{ step._idx + 1 }} of {{ c.inquiry.process_flow.steps.length }}
+                @if (step.stage === 'CNC_QC' || step.stage === 'VMC_QC') {
+                  <!-- FULL CNC / VMC UI & PARAMETERS FOR REPEATED PASSES (e.g. CNC #2, VMC #2, CNC #3...) -->
+                  <div class="bg-white rounded-2xl border-2 border-indigo-200 p-4 sm:p-5 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
+                          Stage {{ step._flowOrder + 2 }} • {{ step.mode === 'VENDOR' ? 'Outsourced (Vendor)' : 'In-House' }}
+                        </span>
+                        <h3 class="font-bold text-slate-900 text-base">
+                          {{ step.label || (step.stage === 'CNC_QC' ? 'CNC' : 'VMC') }} + {{ step.stage === 'CNC_QC' ? 'CNC' : 'VMC' }} QC Gate
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                          Follow Step 1 (Machine Run) → Step 2 (Quality Inspection Gate) in order.
+                        </p>
+                      </div>
+                      <span
+                        class="px-3 py-1 rounded-full text-xs font-extrabold"
+                        [ngClass]="st === 'DONE' ? 'bg-emerald-100 text-emerald-800' : (st === 'IN_PROGRESS' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800')"
+                      >
+                        Machining: {{ st === 'DONE' ? 'COMPLETED' : st === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'PENDING' }}
                       </span>
-                      <h3 class="font-bold text-slate-900 text-base">{{ step.label || step.stage }}</h3>
-                      <p class="text-xs text-slate-500">{{ step.mode === 'VENDOR' ? 'Outsourced (Vendor)' : 'In-House' }}</p>
                     </div>
-                    <span
-                      class="px-2.5 py-1 rounded-full text-xs font-extrabold"
-                      [ngClass]="
-                        st === 'IN_PROGRESS'
-                          ? 'bg-amber-500 text-white'
-                          : st === 'DONE'
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-slate-100 text-slate-700'
-                      "
-                    >
-                      {{ st === 'IN_PROGRESS' ? '● IN PROCESS' : st === 'DONE' ? 'QC PENDING' : 'PENDING' }}
-                    </span>
+
+                    <!-- STEP 1: Shop-Floor Machining Run -->
+                    <div class="p-4 rounded-xl bg-blue-50/40 border border-blue-200 space-y-4">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase text-blue-900">
+                          Step 1: {{ step.stage === 'CNC_QC' ? 'CNC' : 'VMC' }} Machine Production Entry
+                        </span>
+                        <span class="text-[11px] font-semibold text-slate-500">Available Input Qty: {{ c.good_qty }} Pcs</span>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                        <div>
+                          <label class="block text-xs font-bold text-slate-700 mb-1">
+                            Select {{ step.stage === 'CNC_QC' ? 'CNC' : 'VMC' }} Machine *
+                          </label>
+                          <select [(ngModel)]="opForm.machine_id" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                            <option value="">— Select Machine —</option>
+                            @for (m of filteredMachines(step.stage); track m.id) {
+                              <option [value]="m.id">{{ m.name }} ({{ m.type }})</option>
+                            }
+                          </select>
+                        </div>
+                        <div>
+                          <label class="block text-xs font-bold text-slate-700 mb-1">Program Number</label>
+                          <input [(ngModel)]="opForm.program_no" placeholder="e.g. O1024" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-bold text-slate-700 mb-1">{{ step.stage === 'CNC_QC' ? 'CNC' : 'VMC' }} machine timer</label>
+                          <div class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono text-lg font-black tracking-wide text-slate-900">
+                            {{ liveCustomRunLabel(step) }}
+                          </div>
+                          <p class="text-[10px] text-slate-500 mt-1">{{ liveCustomRunHint(step) }}</p>
+                        </div>
+                        <div>
+                          <label class="block text-xs font-bold text-blue-800 mb-1">Machined Output Qty (Pcs)</label>
+                          <input type="number" [(ngModel)]="opForm.output_qty" min="1" [max]="c.good_qty" class="w-full px-3 py-2 border-2 border-blue-300 rounded-xl bg-white font-bold" />
+                        </div>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          (click)="startCustomMachineRun(step)"
+                          [disabled]="st === 'IN_PROGRESS'"
+                          class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                        >
+                          1A. Start {{ step.stage === 'CNC_QC' ? 'CNC' : 'VMC' }} Run
+                        </button>
+                        <button
+                          type="button"
+                          (click)="completeCustomMachineRun(step)"
+                          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                        >
+                          1B. Complete Run &amp; Log Output
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- STEP 2: Quality Control Gate -->
+                    <div class="p-4 rounded-xl border space-y-4" [ngClass]="st === 'DONE' ? 'bg-indigo-50/40 border-indigo-300' : 'bg-slate-50 border-slate-200 opacity-75'">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span class="text-xs font-extrabold uppercase text-indigo-900">
+                            Step 2: {{ step.stage === 'CNC_QC' ? 'CNC Quality Inspection Gate' : 'VMC Quality Inspection Gate' }}
+                          </span>
+                          <p class="text-[11px] text-slate-600 mt-0.5">
+                            Out of <strong>{{ c.good_qty }} Pcs</strong>, enter how many passed OK, need Rework, or are Rejected (Scrap):
+                          </p>
+                        </div>
+                        @if (st !== 'DONE') {
+                          <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
+                            Complete Step 1 First to Unlock QC Gate
+                          </span>
+                        }
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                        <div>
+                          <label class="block text-xs font-bold text-emerald-700 mb-1">Passed Qty (OK Pcs → Next Stage)</label>
+                          <input type="number" [(ngModel)]="qcForm.passed_qty" min="0" [max]="c.good_qty" class="w-full px-3 py-2 border-2 border-emerald-300 rounded-xl bg-white font-bold text-emerald-900" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-bold text-amber-700 mb-1">Rework Qty (Pcs → Re-Machine)</label>
+                          <input type="number" [(ngModel)]="qcForm.rework_qty" min="0" [max]="c.good_qty" class="w-full px-3 py-2 border-2 border-amber-300 rounded-xl bg-white font-bold text-amber-900" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-bold text-rose-700 mb-1">Rejected / Scrap Qty (Pcs → Scrap)</label>
+                          <input type="number" [(ngModel)]="qcForm.rejected_qty" min="0" [max]="c.good_qty" class="w-full px-3 py-2 border-2 border-rose-300 rounded-xl bg-white font-bold text-rose-900" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Dimension Measurements / Defect Reason</label>
+                        <input [(ngModel)]="qcForm.defect_reason" placeholder="e.g. All bores within ±0.01mm, OR 1 pc chipped on OD" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
+                      </div>
+
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          (click)="submitCustomMachineQc(step, 'PASS')"
+                          [disabled]="st !== 'DONE'"
+                          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                        >
+                          ✓ QC PASS → Next Stage
+                        </button>
+                        <button
+                          type="button"
+                          (click)="submitCustomMachineQc(step, 'REWORK')"
+                          [disabled]="st !== 'DONE'"
+                          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                        >
+                          ↺ Send for REWORK Loop
+                        </button>
+                        <button
+                          type="button"
+                          (click)="submitCustomMachineQc(step, 'REJECT')"
+                          [disabled]="st !== 'DONE'"
+                          class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                        >
+                          ✕ REJECT → Log to Scrap Register
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div class="flex flex-wrap gap-2">
-                    @if (st === 'PENDING') {
-                      <button
-                        type="button"
-                        (click)="setCustomStepState(step, 'IN_PROGRESS')"
-                        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                } @else {
+                  <div class="bg-white rounded-2xl border border-indigo-200 p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
+                          Step {{ step._idx + 1 }} of {{ step._total }}
+                        </span>
+                        <h3 class="font-bold text-slate-900 text-base">{{ step.label || step.stage }}</h3>
+                        <p class="text-xs text-slate-500">{{ step.mode === 'VENDOR' ? 'Outsourced (Vendor)' : 'In-House' }}</p>
+                      </div>
+                      <span
+                        class="px-2.5 py-1 rounded-full text-xs font-extrabold"
+                        [ngClass]="
+                          st === 'IN_PROGRESS'
+                            ? 'bg-amber-500 text-white'
+                            : st === 'DONE'
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                        "
                       >
-                        Start
-                      </button>
-                    }
-                    @if (st === 'IN_PROGRESS') {
-                      <button
-                        type="button"
-                        (click)="setCustomStepState(step, 'DONE')"
-                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-                      >
-                        Complete
-                      </button>
-                    }
-                    @if (st === 'DONE') {
-                      <button
-                        type="button"
-                        (click)="setCustomStepState(step, 'PASSED')"
-                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
-                      >
-                        ✓ QC Pass → Next
-                      </button>
-                      <button
-                        type="button"
-                        (click)="setCustomStepState(step, 'IN_PROGRESS')"
-                        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
-                      >
-                        ↺ Rework
-                      </button>
-                      <button
-                        type="button"
-                        (click)="setCustomStepState(step, 'PENDING')"
-                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-                      >
-                        ✕ Fail
-                      </button>
-                    }
+                        {{ st === 'IN_PROGRESS' ? '● IN PROCESS' : st === 'DONE' ? 'QC PENDING' : 'PENDING' }}
+                      </span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      @if (st === 'PENDING') {
+                        <button
+                          type="button"
+                          (click)="setCustomStepState(step, 'IN_PROGRESS')"
+                          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                        >
+                          Start
+                        </button>
+                      }
+                      @if (st === 'IN_PROGRESS') {
+                        <button
+                          type="button"
+                          (click)="setCustomStepState(step, 'DONE')"
+                          class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                        >
+                          Complete
+                        </button>
+                      }
+                      @if (st === 'DONE') {
+                        <button
+                          type="button"
+                          (click)="setCustomStepState(step, 'PASSED')"
+                          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+                        >
+                          ✓ QC Pass → Next
+                        </button>
+                        <button
+                          type="button"
+                          (click)="setCustomStepState(step, 'IN_PROGRESS')"
+                          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                        >
+                          ↺ Rework
+                        </button>
+                        <button
+                          type="button"
+                          (click)="setCustomStepState(step, 'PENDING')"
+                          class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                        >
+                          ✕ Fail
+                        </button>
+                      }
+                    </div>
                   </div>
-                </div>
+                }
               }
 
               @if (c.current_stage === 'FINAL_INSPECTION' && !isBlockedByPriorCustomStep(c)) {
@@ -913,6 +1108,21 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                       <input [(ngModel)]="dispatchForm.vehicle_no" placeholder="e.g. MH12AB1234" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
                     </div>
                   </div>
+                  @if (isAdmin() && !c.invoice_id) {
+                    <div class="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+                      <div class="text-xs text-amber-900">
+                        <span class="font-extrabold">Raw Material Rate (Pre-Invoice Check):</span>
+                        <span class="ml-1.5 font-bold">₹{{ (c.rm_unit_cost || 0) | number: '1.0-2' }}/unit × {{ c.rm_issued_qty || c.quantity || 1 }} = ₹{{ (c.rm_total_cost || 0) | number: '1.0-2' }}</span>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="openRmRateEditor(c)"
+                        class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        ✎ Edit RM Rate
+                      </button>
+                    </div>
+                  }
                   <div class="flex flex-wrap gap-2">
                     @if (!c.invoice_id && isAdmin()) {
                       <button (click)="generateInvoice()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
@@ -935,7 +1145,7 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                       <div>
                         <span class="font-bold text-slate-800">{{ log.action }}</span>
                         <span class="text-slate-500"> ({{ log.from_stage || 'START' }} → {{ log.to_stage }})</span>
-                        @if (log.notes) { <p class="text-slate-600 mt-0.5">{{ log.notes }}</p> }
+                        @if (log.notes) { <p class="text-slate-600 mt-0.5 break-words">{{ formatAuditNote(log) }}</p> }
                       </div>
                       <div class="text-right text-slate-400 shrink-0">
                         <div>{{ log.performed_by_name }}</div>
@@ -961,7 +1171,17 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                 <div class="flex justify-between"><span class="text-slate-500">Coating</span><span class="font-bold">{{ c.coating_required ? c.coating_status : 'SKIPPED' }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Final QC</span><span class="font-bold">{{ c.final_qc_status }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Dispatch Op</span><span class="font-bold text-emerald-700">{{ c.dispatchOperator?.full_name || 'Unassigned' }}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">RM Rate / Total</span><span class="font-bold text-slate-900">₹{{ (c.rm_unit_cost || 0) | number: '1.0-2' }} / ₹{{ (c.rm_total_cost || 0) | number: '1.0-2' }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Invoice No</span><span class="font-bold">{{ c.invoice_no || '—' }}</span></div>
+                @if (isAdmin() && !c.invoice_id) {
+                  <button
+                    type="button"
+                    (click)="openRmRateEditor(c)"
+                    class="w-full py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer mt-1"
+                  >
+                    ✎ Edit RM Rate (Before Invoice)
+                  </button>
+                }
                 <div class="pt-3 border-t flex gap-2">
                   @if (c.status === 'ACTIVE') {
                     <button (click)="stageAction('HOLD', {})" class="flex-1 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold cursor-pointer">Hold Job</button>
@@ -993,8 +1213,25 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                     <input type="checkbox" [checked]="c.vmc_required !== false" [disabled]="machineChoiceLocked(c, 'vmc')" (change)="toggleOptional('vmc_required', $any($event.target).checked, $event)" />
                   </label>
                   <div class="pt-2 border-t space-y-1.5">
-                    <p class="font-bold text-sm text-slate-900">Process order</p>
-                    <p class="text-[11px] text-slate-500">Change this only before the first process stage starts. Quote, raw material, final inspection, marking, and dispatch stay fixed.</p>
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="font-bold text-sm text-slate-900">Process Flow &amp; Order</p>
+                      @if (isAdmin()) {
+                        <button
+                          type="button"
+                          (click)="openFlowEditor(c)"
+                          class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          ✎ Edit Full Flow
+                        </button>
+                      }
+                    </div>
+                    <p class="text-[11px] text-slate-500">
+                      @if (isAdmin()) {
+                        As Admin, you can reorder, add, remove, or change processes anytime after Job Card creation.
+                      } @else {
+                        Change this only before the first process stage starts. Quote, raw material, final inspection, marking, and dispatch stay fixed.
+                      }
+                    </p>
                     @for (key of sequenceDraft; track key; let i = $index) {
                       <div class="flex items-center justify-between px-2 py-1 rounded-lg border border-slate-200 bg-slate-50">
                         <span class="font-semibold text-slate-700">{{ i + 1 }}. {{ processLabel(key) }}</span>
@@ -1175,6 +1412,13 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                   </div>
                 }
                 <div class="flex justify-between"><span class="text-slate-500">Test Cert No:</span><span class="font-semibold">{{ tr.heat_treatment?.test_cert_no || '—' }}</span></div>
+                @if (c.heat_treatment_cert_url) {
+                  <div class="pt-1">
+                    <a [href]="getFileUrl(c.heat_treatment_cert_url)" target="_blank" class="inline-flex items-center gap-1 text-amber-800 font-bold underline hover:text-amber-900">
+                      📄 View Hardness Test Certificate →
+                    </a>
+                  </div>
+                }
               </div>
 
               <!-- Rusting -->
@@ -1296,13 +1540,247 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
 
         <!-- TAB 4: ACTUAL VS ESTIMATED COSTING -->
         @if (activeTab() === 'costing' && costing(); as cost) {
-          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-sm">
-            <h2 class="text-lg font-bold text-slate-900">Actual vs. Estimated Costing — {{ cost.route_card_no }}</h2>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-5 text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Actual vs. Estimated Costing — {{ cost.route_card_no }}</h2>
+                <p class="text-xs text-slate-500">Compare quoted estimates vs. shop-floor actuals. Admin can edit RM rate before invoicing.</p>
+              </div>
+              @if (isAdmin()) {
+                @if (!c.invoice_id) {
+                  <button
+                    type="button"
+                    (click)="openRmRateEditor(c)"
+                    class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    ✎ Edit RM Rate (Before Invoice)
+                  </button>
+                } @else {
+                  <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">
+                    🔒 RM Rate Locked (Invoiced: {{ c.invoice_no }})
+                  </span>
+                }
+              }
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               <div class="p-4 rounded-xl bg-slate-50"><p class="text-xs text-slate-500">Estimated Cost</p><p class="text-xl font-black">₹{{ cost.estimated.total_estimated_cost | number: '1.0-2' }}</p></div>
               <div class="p-4 rounded-xl bg-slate-50"><p class="text-xs text-slate-500">Actual Cost</p><p class="text-xl font-black">₹{{ cost.actual.total_actual_cost | number: '1.0-2' }}</p></div>
               <div class="p-4 rounded-xl bg-slate-50"><p class="text-xs text-slate-500">Revenue / Quoted</p><p class="text-xl font-black text-emerald-700">₹{{ cost.revenue | number: '1.0-2' }}</p></div>
-              <div class="p-4 rounded-xl bg-slate-50"><p class="text-xs text-slate-500">Actual Profit ({{ cost.actual_margin_pct }}%)</p><p class="text-xl font-black">₹{{ cost.actual_profit | number: '1.0-2' }}</p></div>
+              <div class="p-4 rounded-xl bg-slate-50"><p class="text-xs text-slate-500">Actual Profit ({{ cost.actual_margin_pct }}%)</p><p class="text-xl font-black" [class.text-emerald-700]="cost.actual_profit >= 0" [class.text-rose-600]="cost.actual_profit < 0">₹{{ cost.actual_profit | number: '1.0-2' }}</p></div>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
+                  <tr>
+                    <th class="px-3.5 py-2.5">Cost Head</th>
+                    <th class="px-3.5 py-2.5 text-right">Estimated (₹)</th>
+                    <th class="px-3.5 py-2.5 text-right">Actual (₹)</th>
+                    <th class="px-3.5 py-2.5 text-right">Variance (₹)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-bold text-slate-800">Raw Material ({{ c.rm_issued_qty || c.quantity || 1 }} × ₹{{ (c.rm_unit_cost || 0) | number: '1.0-2' }})</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.rm_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-bold">₹{{ cost.actual.rm_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-bold" [class.text-rose-600]="cost.actual.rm_cost > cost.estimated.rm_cost" [class.text-emerald-700]="cost.actual.rm_cost <= cost.estimated.rm_cost">
+                      ₹{{ (cost.actual.rm_cost - cost.estimated.rm_cost) | number: '1.0-2' }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 text-slate-700">Heat Treatment</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.heat_treatment_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-semibold">₹{{ cost.actual.heat_treatment_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ (cost.actual.heat_treatment_cost - cost.estimated.heat_treatment_cost) | number: '1.0-2' }}</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 text-slate-700">Rusting</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.rusting_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-semibold">₹{{ cost.actual.rusting_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ (cost.actual.rusting_cost - cost.estimated.rusting_cost) | number: '1.0-2' }}</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 text-slate-700">CNC Machining</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.cnc_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-semibold">₹{{ cost.actual.cnc_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ (cost.actual.cnc_cost - cost.estimated.cnc_cost) | number: '1.0-2' }}</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 text-slate-700">VMC Machining</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.vmc_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-semibold">₹{{ cost.actual.vmc_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ (cost.actual.vmc_cost - cost.estimated.vmc_cost) | number: '1.0-2' }}</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 text-slate-700">Coating</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.coating_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-semibold">₹{{ cost.actual.coating_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ (cost.actual.coating_cost - cost.estimated.coating_cost) | number: '1.0-2' }}</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 text-slate-700">Marking &amp; Scrap/Rework</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.marking_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-semibold">₹{{ (cost.actual.marking_cost + cost.actual.rework_scrap_cost) | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ (cost.actual.marking_cost + cost.actual.rework_scrap_cost - cost.estimated.marking_cost) | number: '1.0-2' }}</td>
+                  </tr>
+                  <tr class="bg-slate-50 font-extrabold">
+                    <td class="px-3.5 py-2.5 text-slate-900">Total Cost</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.estimated.total_estimated_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right">₹{{ cost.actual.total_actual_cost | number: '1.0-2' }}</td>
+                    <td class="px-3.5 py-2.5 text-right" [class.text-rose-600]="cost.cost_variance > 0" [class.text-emerald-700]="cost.cost_variance <= 0">
+                      ₹{{ cost.cost_variance | number: '1.0-2' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        <!-- ADMIN MODAL: EDIT PROCESS FLOW AFTER JOB CARD CREATION -->
+        @if (showFlowEditor()) {
+          <div class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+            <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[94dvh] flex flex-col overflow-hidden">
+              <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-violet-700">Admin Process Flow Editor</span>
+                  <h2 class="text-base sm:text-lg font-bold text-slate-900">Edit Process Flow — {{ c.route_card_no }}</h2>
+                </div>
+                <button type="button" (click)="showFlowEditor.set(false)" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+              </div>
+
+              <div class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <p class="text-[11px] font-bold uppercase text-slate-600">Quick Add Process Step</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" (click)="addEditorStep('HEAT_TREATMENT')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">+ Heat Treat</button>
+                    <button type="button" (click)="addEditorStep('CNC_QC')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">+ CNC</button>
+                    <button type="button" (click)="addEditorStep('VMC_QC')" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer">+ VMC</button>
+                    <button type="button" (click)="addEditorStep('RUSTING')" class="px-2.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer">+ Rusting</button>
+                    <button type="button" (click)="addEditorStep('COATING')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">+ Coating</button>
+                    <button type="button" (click)="addEditorStep('ROUGHING')" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">+ Roughing</button>
+                    <button type="button" (click)="addEditorStep('MILLING')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">+ Milling</button>
+                    <button type="button" (click)="addEditorStep('LASER_CUTTING')" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">+ Laser Cutting</button>
+                    <button type="button" (click)="addEditorStep('WATERJET_CUTTING')" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer">+ Waterjet</button>
+                    <button type="button" (click)="addEditorStep('PROFILE_CUTTING')" class="px-2.5 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold cursor-pointer">+ Profile Cut</button>
+                    <button type="button" (click)="addEditorStep('CUSTOM')" class="px-2.5 py-1.5 rounded-lg bg-white border-2 border-dashed border-indigo-400 text-indigo-700 hover:bg-indigo-50 text-xs font-bold cursor-pointer">+ Custom</button>
+                  </div>
+                </div>
+
+                <div class="space-y-2.5">
+                  @for (step of editorSteps(); track step.uid; let i = $index) {
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 flex-1 min-w-[180px]">
+                          <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">{{ i + 1 }}</span>
+                          <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold shrink-0">{{ flowStageName(step.stage) }}</span>
+                          <input [(ngModel)]="step.label" placeholder="Operation label" class="flex-1 min-w-[110px] px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-xs font-bold" />
+                        </div>
+                        <div class="flex items-center gap-1 text-[11px] shrink-0">
+                          <button type="button" (click)="moveEditorStep(i, -1)" [disabled]="i === 0" class="px-2 py-1 rounded-lg border border-slate-300 bg-white disabled:opacity-40 font-bold cursor-pointer">↑</button>
+                          <button type="button" (click)="moveEditorStep(i, 1)" [disabled]="i === editorSteps().length - 1" class="px-2 py-1 rounded-lg border border-slate-300 bg-white disabled:opacity-40 font-bold cursor-pointer">↓</button>
+                          <button type="button" (click)="duplicateEditorStep(i)" class="px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 font-bold cursor-pointer">+ Repeat</button>
+                          <button type="button" (click)="removeEditorStep(i)" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+                        </div>
+                      </div>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pl-0 sm:pl-8">
+                        <select [(ngModel)]="step.mode" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                          <option value="IN_HOUSE">Mode: In-House</option>
+                          <option value="VENDOR">Mode: Outsourced (Vendor)</option>
+                        </select>
+                        @if (step.mode === 'VENDOR') {
+                          <select [(ngModel)]="step.vendor_id" class="px-2.5 py-1.5 border rounded-lg bg-white">
+                            <option value="">Select Vendor (Optional)</option>
+                            @for (v of vendors(); track v.id) { <option [value]="v.id">{{ v.vendor_name }}</option> }
+                          </select>
+                        } @else {
+                          <input [(ngModel)]="step.department" placeholder="Department / Furnace / Bay" class="px-2.5 py-1.5 border rounded-lg bg-white" />
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <div class="p-6 rounded-xl border-2 border-dashed border-slate-200 text-center text-xs text-slate-500">
+                      Add at least one process step above to build this Job Card's flow.
+                    </div>
+                  }
+                </div>
+
+                @if (editorSteps().length > 0) {
+                  <div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs space-y-1.5">
+                    <span class="text-[10px] font-extrabold uppercase text-violet-800 block">Updated Route Preview</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[11px]">R.M. + QC</span>
+                      @for (st of editorSteps(); track st.uid; let i = $index) {
+                        <span class="text-slate-400 font-bold">→</span>
+                        <span class="px-2 py-0.5 rounded bg-white border border-violet-200 text-violet-900 font-bold text-[11px]">{{ i + 1 }}. {{ st.label || flowStageName(st.stage) }}</span>
+                      }
+                      <span class="text-slate-400 font-bold">→</span>
+                      <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[11px]">Final QC &amp; Dispatch</span>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="px-4 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-end gap-2">
+                <button type="button" (click)="showFlowEditor.set(false)" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold cursor-pointer">Cancel</button>
+                <button
+                  type="button"
+                  (click)="saveFlowEditor()"
+                  [disabled]="savingFlow() || editorSteps().length === 0"
+                  class="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold cursor-pointer"
+                >
+                  {{ savingFlow() ? 'Saving...' : 'Save Process Flow' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- ADMIN MODAL: EDIT RM RATE BEFORE INVOICING -->
+        @if (showRmRateEditor()) {
+          <div class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Pre-Invoice Adjustment (Admin Only)</span>
+                <h2 class="text-lg font-bold text-slate-900">Edit Raw Material Rate — {{ c.route_card_no }}</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Actual RM Cost &amp; total job cost update automatically. Locked once GST Invoice is generated.</p>
+              </div>
+
+              <div class="space-y-3 text-sm">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between text-xs">
+                  <span class="text-slate-500">Current RM Cost</span>
+                  <span class="font-bold text-slate-900">₹{{ (c.rm_unit_cost || 0) | number: '1.0-2' }}/unit × {{ c.rm_issued_qty || c.quantity || 1 }} = ₹{{ (c.rm_total_cost || 0) | number: '1.0-2' }}</span>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">New RM Rate (₹ / unit) *</label>
+                  <input type="number" min="0" step="any" [(ngModel)]="rmRateForm.rm_unit_cost" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">RM Quantity (kg / pcs)</label>
+                  <input type="number" min="0.001" step="any" [(ngModel)]="rmRateForm.rm_issued_qty" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Reason / Remark (Optional)</label>
+                  <input [(ngModel)]="rmRateForm.reason" placeholder="e.g. Updated supplier invoice rate" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex justify-between items-center text-xs">
+                  <span class="font-bold text-emerald-800">New Total RM Cost</span>
+                  <span class="text-base font-black text-emerald-800">₹{{ ((rmRateForm.rm_unit_cost || 0) * (rmRateForm.rm_issued_qty || 0)) | number: '1.0-2' }}</span>
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" (click)="showRmRateEditor.set(false)" class="px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold cursor-pointer">Cancel</button>
+                <button
+                  type="button"
+                  (click)="saveRmRate()"
+                  [disabled]="savingRmRate()"
+                  class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold cursor-pointer"
+                >
+                  {{ savingRmRate() ? 'Saving...' : 'Update RM Rate' }}
+                </button>
+              </div>
             </div>
           </div>
         }
@@ -1317,8 +1795,80 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
 export class RouteCardDetailComponent implements OnInit, OnDestroy {
   readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly dialogs = inject(DialogService);
   private readonly notify = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly serverOrigin = environment.apiBaseUrl.replace(/\/api\/?$/, '');
+
+  htUploading = signal(false);
+  htReportResult = signal<any>(null);
+
+  getFileUrl(filePath: string): string {
+    if (!filePath) return '#';
+    if (filePath.startsWith('http://') || filePath.startsWith('https://')) return filePath;
+    return `${this.serverOrigin}${filePath.startsWith('/') ? '' : '/'}${filePath}`;
+  }
+
+  onHardnessReportSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+    this.htUploading.set(true);
+
+    this.api.uploadFile<any>(`route-cards/${this.cardId}/parse-ht-report`, formData).subscribe({
+      next: (res) => {
+        this.htUploading.set(false);
+        this.htReportResult.set(res);
+        if (res?.cert_no) this.procInForm.test_cert_or_batch_no = res.cert_no;
+        if (res?.summary) this.procInForm.remarks = res.summary;
+
+        const c = this.card();
+        const stats = c ? this.getProcessStats(c, 'HEAT_TREATMENT') : { pendingQty: 0 };
+
+        if (res?.passed === true) {
+          this.notify.success(`Hardness Report PASSED — ${res.summary}`);
+          if (stats.pendingQty > 0) {
+            // Auto-record IN entry & advance to next stage (just like Stage 2 Lab & Stage 8 CMM reports!)
+            this.procInForm.quantity = stats.pendingQty;
+            this.procInForm.short_or_damaged_qty = 0;
+            this.procInForm.complete_stage = true;
+            this.submitProcessIn('HEAT_TREATMENT');
+            return;
+          }
+          // If no OUT stock was logged yet, refresh card and mark HT sub-steps done
+          this.loadCard();
+          return;
+        } else if (res?.passed === false) {
+          // Out of spec — DO NOT move to next stage!
+          this.notify.error(`Hardness Report FAILED (Out of Spec) — Holding at Heat Treatment! ${res.summary}`);
+        } else {
+          this.notify.info(`Hardness Report attached. Could not auto-detect HRC/HBW/HV values — please verify manually & click Record IN Entry.`);
+        }
+        this.loadCard();
+      },
+      error: (err) => {
+        this.htUploading.set(false);
+        this.notify.error(err?.error?.error || 'Failed to upload Hardness Test Report');
+      },
+    });
+    input.value = '';
+  }
+
+  showFlowEditor = signal(false);
+  savingFlow = signal(false);
+  editorSteps = signal<any[]>([]);
+
+  showRmRateEditor = signal(false);
+  savingRmRate = signal(false);
+  rmRateForm: { rm_unit_cost: number; rm_issued_qty: number; reason: string } = {
+    rm_unit_cost: 0,
+    rm_issued_qty: 1,
+    reason: '',
+  };
 
   readonly stages = ROUTE_CARD_STAGES;
   card = signal<any>(null);
@@ -1396,9 +1946,32 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
     return null;
   }
 
+  private openCustomRunStartedAt(step: any): string | null {
+    if (!step?.uid) return null;
+    if ((this.customStepStates()[step.uid] || 'PENDING') !== 'IN_PROGRESS') return null;
+    const fromMap = this.customStepStartedAt()[step.uid];
+    if (fromMap) return fromMap;
+    return null;
+  }
+
+  liveCustomRunLabel(step: any): string {
+    this.nowTick();
+    const started = this.openCustomRunStartedAt(step);
+    if (!started) return '0h 0m 0s';
+    const seconds = Math.max(0, Math.floor((Date.now() - new Date(started).getTime()) / 1000));
+    return this.formatDuration(seconds);
+  }
+
+  liveCustomRunHint(step: any): string {
+    const started = this.openCustomRunStartedAt(step);
+    if (!started) return 'Timer starts when you click Start';
+    return `Running since ${new Date(started).toLocaleTimeString()}`;
+  }
+
   ngOnInit(): void {
     this.timerId = setInterval(() => {
-      if (this.openRunStartedAt(this.card())) {
+      const c = this.card();
+      if (this.openRunStartedAt(c) || this.openCustomRunStartedAt(this.getActiveCustomStep(c))) {
         this.nowTick.set(Date.now());
       }
     }, 1000);
@@ -1504,15 +2077,20 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
 
   private syncFormsFromCard(d: any): void {
     const restoredCustom: Record<string, 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'PASSED'> = {};
+    const restoredStarts: Record<string, string> = {};
     for (const log of d.stageLogs || []) {
       if (log?.action === 'UPDATE_CUSTOM_STEP' && typeof log.notes === 'string') {
         const m = log.notes.match(/^\[CUSTOM_STEP:([^:]+):(PENDING|IN_PROGRESS|DONE|PASSED)\]/);
         if (m && !restoredCustom[m[1]]) {
           restoredCustom[m[1]] = m[2] as any;
         }
+        if (m && m[2] === 'IN_PROGRESS' && !restoredStarts[m[1]] && (log.created_at || log.createdAt)) {
+          restoredStarts[m[1]] = String(log.created_at || log.createdAt);
+        }
       }
     }
     this.customStepStates.set(restoredCustom);
+    this.customStepStartedAt.set(restoredStarts);
 
     const qty = d.good_qty || d.quantity || 1;
     this.rmForm.rm_issued_qty = qty;
@@ -1520,7 +2098,8 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
     this.qcForm.passed_qty = qty;
     this.qcForm.rework_qty = 0;
     this.qcForm.rejected_qty = 0;
-    this.autoSelectStageMachine(d.current_stage);
+    const activeCustom = this.getActiveCustomStep(d);
+    this.autoSelectStageMachine(activeCustom && (activeCustom.stage === 'CNC_QC' || activeCustom.stage === 'VMC_QC') ? activeCustom.stage : d.current_stage);
 
     if (['HEAT_TREATMENT', 'RUSTING', 'COATING'].includes(d.current_stage)) {
       const stats = this.getProcessStats(d, d.current_stage);
@@ -1574,9 +2153,9 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   }
 
   getStagePillClass(c: any, st: { key: string; uid?: string; order: number }): string {
+    const stages = this.cardStages(c);
     const activeCustom = this.getActiveCustomStep(c);
-    if (activeCustom && this.isBlockedByPriorCustomStep(c)) {
-      const stages = this.cardStages(c);
+    if (activeCustom) {
       const activeOrder = stages.find((s: any) => s.uid === activeCustom.uid)?.order ?? 0;
       if (st.uid && st.uid === activeCustom.uid) return 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-200 shadow-sm';
       if (st.order < activeOrder) return 'bg-emerald-600 text-white border-emerald-600';
@@ -1585,10 +2164,16 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
     if (this.isStageSkipped(c, st.key)) {
       return 'border-dashed border-slate-200 bg-slate-100 text-slate-400';
     }
-    if (c.current_stage === st.key) {
+    // Only highlight the FIRST matching pill for core stage (prevents CNC #1 AND CNC #2 both lighting up!)
+    const activeStagePill = stages.find((s: any) => s.key === c.current_stage && !this.isStageSkipped(c, s.key));
+    const activeOrder = activeStagePill?.order ?? 0;
+    if (c.current_stage === 'COMPLETED') {
+      return 'bg-emerald-600 text-white border-emerald-600';
+    }
+    if (activeStagePill && st.order === activeStagePill.order) {
       return 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-200 shadow-sm';
     }
-    if (this.isStagePast(c, c.current_stage, st.order)) {
+    if (activeOrder > 0 && st.order < activeOrder) {
       return 'bg-emerald-600 text-white border-emerald-600';
     }
     return 'bg-slate-50 text-slate-400 border-slate-200';
@@ -1596,8 +2181,238 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
 
   sequenceDraft: string[] = [...PROCESS_STAGE_KEYS];
 
-  cardStages(c: any) {
-    const customSteps: any[] = Array.isArray(c?.inquiry?.process_flow?.steps) ? c.inquiry.process_flow.steps : [];
+  getEffectiveFlowSteps(c: any): any[] {
+    if (Array.isArray(c?.inquiry?.process_flow?.steps) && c.inquiry.process_flow.steps.length > 0) {
+      return c.inquiry.process_flow.steps;
+    }
+    const logs: any[] = c?.stageLogs || [];
+    for (const log of logs) {
+      if (log?.action === 'UPDATE_PROCESS_FLOW' && typeof log.notes === 'string' && log.notes.startsWith('[PROCESS_FLOW_DATA]')) {
+        try {
+          const parsed = JSON.parse(log.notes.slice('[PROCESS_FLOW_DATA]'.length));
+          if (Array.isArray(parsed?.steps) && parsed.steps.length > 0) return parsed.steps;
+        } catch {
+          // ignore malformed snapshot
+        }
+      }
+    }
+    return [];
+  }
+
+  formatAuditNote(log: any): string {
+    const raw = String(log?.notes || '');
+    if (log?.action === 'UPDATE_PROCESS_FLOW' && raw.startsWith('[PROCESS_FLOW_DATA]')) {
+      try {
+        const parsed = JSON.parse(raw.slice('[PROCESS_FLOW_DATA]'.length));
+        if (Array.isArray(parsed?.steps) && parsed.steps.length > 0) {
+          return `Process flow updated by Admin: ${parsed.steps.map((s: any, i: number) => `${i + 1}. ${s.label || s.stage}`).join(' → ')}`;
+        }
+      } catch {
+        return 'Process flow updated by Admin';
+      }
+    }
+    return raw;
+  }
+
+  flowStageName(stage: string): string {
+    const map: Record<string, string> = {
+      HEAT_TREATMENT: 'Heat Treatment',
+      RUSTING: 'Rusting',
+      CNC_QC: 'CNC',
+      VMC_QC: 'VMC',
+      COATING: 'Coating',
+      ROUGHING: 'Roughing',
+      MILLING: 'Milling',
+      LASER_CUTTING: 'Laser Cutting',
+      WATERJET_CUTTING: 'Waterjet Cutting',
+      PROFILE_CUTTING: 'Profile Cutting',
+      CUSTOM: 'Custom',
+    };
+    return map[stage] || stage;
+  }
+
+  openFlowEditor(c: any): void {
+    const existing = this.getEffectiveFlowSteps(c);
+    if (existing.length > 0) {
+      this.editorSteps.set(existing.map((s: any, idx: number) => ({ ...s, uid: s.uid || `edit_${Date.now()}_${idx}` })));
+    } else {
+      const seq = this.sequenceFromCard(c);
+      const built: any[] = [];
+      for (const stage of seq) {
+        const required =
+          stage === 'HEAT_TREATMENT'
+            ? c.heat_treatment_required !== false
+            : stage === 'RUSTING'
+              ? Boolean(c.rusting_required)
+              : stage === 'CNC_QC'
+                ? c.cnc_required !== false
+                : stage === 'VMC_QC'
+                  ? c.vmc_required !== false
+                  : Boolean(c.coating_required);
+        if (!required) continue;
+        built.push({
+          uid: `step_${Date.now()}_${built.length + 1}`,
+          stage,
+          label: `${this.flowStageName(stage)} #1`,
+          mode: stage === 'COATING' ? c.coating_mode || 'VENDOR' : stage === 'HEAT_TREATMENT' ? c.heat_treatment_mode || 'IN_HOUSE' : stage === 'RUSTING' ? c.rusting_mode || 'IN_HOUSE' : 'IN_HOUSE',
+          vendor_id: stage === 'COATING' ? c.coating_vendor_id || '' : stage === 'HEAT_TREATMENT' ? c.heat_treatment_vendor_id || '' : stage === 'RUSTING' ? c.rusting_vendor_id || '' : '',
+          department: stage === 'COATING' ? c.coating_department || '' : stage === 'HEAT_TREATMENT' ? c.heat_treatment_department || '' : stage === 'RUSTING' ? c.rusting_department || '' : '',
+          sub_type: stage === 'RUSTING' ? c.rusting_type || 'Anti-Rust Oil Dip' : stage === 'COATING' ? c.coating_type || 'Black Oxide' : null,
+        });
+      }
+      this.editorSteps.set(built);
+    }
+    this.showFlowEditor.set(true);
+  }
+
+  addEditorStep(stage: string): void {
+    const cur = [...this.editorSteps()];
+    const count = cur.filter((s) => s.stage === stage).length + 1;
+    const isVendorDefault = ['LASER_CUTTING', 'WATERJET_CUTTING', 'PROFILE_CUTTING', 'COATING'].includes(stage);
+    cur.push({
+      uid: `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      stage,
+      label: `${this.flowStageName(stage)} #${count}`,
+      mode: isVendorDefault ? 'VENDOR' : 'IN_HOUSE',
+      vendor_id: '',
+      department: '',
+      sub_type: stage === 'RUSTING' ? 'Anti-Rust Oil Dip' : stage === 'COATING' ? 'Black Oxide' : null,
+    });
+    this.editorSteps.set(cur);
+  }
+
+  moveEditorStep(index: number, delta: number): void {
+    const list = [...this.editorSteps()];
+    const next = index + delta;
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
+    this.editorSteps.set(list);
+  }
+
+  duplicateEditorStep(index: number): void {
+    const list = [...this.editorSteps()];
+    const src = list[index];
+    if (!src) return;
+    const count = list.filter((s) => s.stage === src.stage).length + 1;
+    list.splice(index + 1, 0, {
+      ...src,
+      uid: `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      label: `${this.flowStageName(src.stage)} #${count}`,
+    });
+    this.editorSteps.set(list);
+  }
+
+  removeEditorStep(index: number): void {
+    const list = [...this.editorSteps()];
+    list.splice(index, 1);
+    this.editorSteps.set(list);
+  }
+
+  saveFlowEditor(): void {
+    const steps = this.editorSteps();
+    if (!steps.length) {
+      this.notify.error('Please keep at least one process step.');
+      return;
+    }
+    this.savingFlow.set(true);
+    this.api
+      .post<any>(`route-cards/${this.cardId}/stage-action`, {
+        action: 'UPDATE_PROCESS_FLOW',
+        steps,
+      })
+      .subscribe({
+        next: (res) => {
+          this.savingFlow.set(false);
+          this.showFlowEditor.set(false);
+          if (res?.data) {
+            this.card.set(res.data);
+            this.sequenceDraft = this.sequenceFromCard(res.data);
+            this.syncFormsFromCard(res.data);
+          }
+          this.notify.success('Process flow updated successfully!');
+        },
+        error: (err) => {
+          this.savingFlow.set(false);
+          this.notify.error(err?.error?.error || 'Failed to update process flow');
+        },
+      });
+  }
+
+  openRmRateEditor(c: any): void {
+    this.rmRateForm = {
+      rm_unit_cost: Number(c?.rm_unit_cost || 0),
+      rm_issued_qty: Number(c?.rm_issued_qty || c?.quantity || 1),
+      reason: '',
+    };
+    this.showRmRateEditor.set(true);
+  }
+
+  saveRmRate(): void {
+    const rate = Number(this.rmRateForm.rm_unit_cost);
+    const qty = Number(this.rmRateForm.rm_issued_qty);
+    if (!Number.isFinite(rate) || rate < 0) {
+      this.notify.error('Please enter a valid RM rate (>= 0).');
+      return;
+    }
+    if (!Number.isFinite(qty) || qty <= 0) {
+      this.notify.error('RM quantity must be greater than 0.');
+      return;
+    }
+    this.savingRmRate.set(true);
+    this.api
+      .patch<any>(`route-cards/${this.cardId}/rm-rate`, {
+        rm_unit_cost: rate,
+        rm_issued_qty: qty,
+        reason: this.rmRateForm.reason?.trim() || undefined,
+      })
+      .subscribe({
+        next: (res) => {
+          this.savingRmRate.set(false);
+          this.showRmRateEditor.set(false);
+          if (res?.data) {
+            this.card.set(res.data);
+            this.syncFormsFromCard(res.data);
+          }
+          if (this.activeTab() === 'costing') {
+            this.loadCosting();
+          }
+          this.notify.success('Raw Material rate updated successfully!');
+        },
+        error: (err) => {
+          this.savingRmRate.set(false);
+          this.notify.error(err?.error?.error || 'Failed to update RM rate');
+        },
+      });
+  }
+
+  confirmDeleteJobCard(c: any): void {
+    if (!c || !this.isAdmin()) return;
+    if (c.invoice_id) {
+      this.notify.error(`Cannot delete Job Card ${c.route_card_no} because GST Invoice ${c.invoice_no || ''} is already generated.`);
+      return;
+    }
+    this.dialogs
+      .confirm({
+        title: `Delete Job Card ${c.route_card_no}?`,
+        message: `This will permanently delete "${c.part_name}" and all its stage logs, QC logs, and process movements. Any issued RM stock will be restored to inventory.`,
+        tone: 'danger',
+        confirmText: 'Delete Job Card',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.api.delete<any>(`route-cards/${c.id}`).subscribe({
+          next: (res) => {
+            this.notify.success(res?.message || `Job Card ${c.route_card_no} deleted`);
+            this.router.navigate(['/route-cards']);
+          },
+          error: (err) => this.notify.error(err?.error?.error || 'Failed to delete Job Card'),
+        });
+      });
+  }
+
+  cardStages(c: any): Array<{ key: string; uid?: string; order: number; shortLabel: string; label: string; hasQcGate: boolean; isOptional: boolean }> {
+    const customSteps: any[] = this.getEffectiveFlowSteps(c);
     if (customSteps.length > 0) {
       const start = ['QUOTE_PO', 'RM_QC'].map((key) => {
         const meta = this.stages.find((s) => s.key === key);
@@ -1614,7 +2429,7 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
           isOptional: false,
         };
       });
-      const end = ['FINAL_INSPECTION', 'MARKING', 'DISPATCH', 'COMPLETED'].map((key) => {
+      const end = ['FINAL_INSPECTION', 'MARKING', 'DISPATCH_BILLING', 'COMPLETED'].map((key) => {
         const meta = this.stages.find((s) => s.key === key);
         return { ...(meta || { key, shortLabel: key, label: key, hasQcGate: false, isOptional: false }) };
       });
@@ -1636,7 +2451,9 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   }
 
   canReorder(c: any): boolean {
-    if (!c || !['QUOTE_PO', 'RM_QC'].includes(c.current_stage)) return false;
+    if (!c || ['COMPLETED', 'SCRAPPED'].includes(c.status)) return false;
+    if (this.isAdmin()) return true;
+    if (!['QUOTE_PO', 'RM_QC'].includes(c.current_stage)) return false;
     const statuses = [c.heat_treatment_status, c.rusting_status, c.cnc_status, c.vmc_status, c.coating_status];
     return statuses.every((status) => !status || status === 'PENDING' || status === 'SKIPPED');
   }
@@ -1851,41 +2668,137 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   }
 
   customStepStates = signal<Record<string, 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'PASSED'>>({});
+  customStepStartedAt = signal<Record<string, string>>({});
 
+  startCustomMachineRun(step: any): void {
+    const machine = this.machines().find((m) => String(m.id) === String(this.opForm.machine_id));
+    const details = [
+      machine ? `Machine: ${machine.name}` : '',
+      this.opForm.program_no ? `Prog: ${this.opForm.program_no}` : '',
+      `Input Qty: ${this.card()?.good_qty || 0} Pcs`,
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    this.customStepStartedAt.update((m) => ({ ...m, [step.uid]: new Date().toISOString() }));
+    this.setCustomStepState(step, 'IN_PROGRESS', { details });
+  }
+
+  completeCustomMachineRun(step: any): void {
+    const machine = this.machines().find((m) => String(m.id) === String(this.opForm.machine_id));
+    const started = this.openCustomRunStartedAt(step);
+    const elapsedSec = started ? Math.max(0, Math.floor((Date.now() - new Date(started).getTime()) / 1000)) : 0;
+    const details = [
+      machine ? `Machine: ${machine.name}` : '',
+      this.opForm.program_no ? `Prog: ${this.opForm.program_no}` : '',
+      `Run: ${this.formatDuration(elapsedSec)}`,
+      `Output: ${this.opForm.output_qty || this.card()?.good_qty || 0} Pcs`,
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    this.setCustomStepState(step, 'DONE', { details });
+  }
+
+  submitCustomMachineQc(step: any, decision: 'PASS' | 'REWORK' | 'REJECT'): void {
+    const details = [
+      `QC ${decision}`,
+      `Passed: ${this.qcForm.passed_qty || 0}`,
+      `Rework: ${this.qcForm.rework_qty || 0}`,
+      `Rejected: ${this.qcForm.rejected_qty || 0}`,
+      this.qcForm.defect_reason ? `Notes: ${this.qcForm.defect_reason}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    const nextState = decision === 'PASS' ? 'PASSED' : decision === 'REWORK' ? 'IN_PROGRESS' : 'PENDING';
+    if (decision === 'REWORK') {
+      this.customStepStartedAt.update((m) => ({ ...m, [step.uid]: new Date().toISOString() }));
+    }
+    this.setCustomStepState(step, nextState, {
+      details,
+      qc_decision: decision,
+      passed_qty: this.qcForm.passed_qty,
+      rework_qty: this.qcForm.rework_qty,
+      rejected_qty: this.qcForm.rejected_qty,
+      defect_reason: this.qcForm.defect_reason,
+    });
+  }
+
+  private isCoreStepDone(card: any, stage: string): boolean {
+    if (!card) return false;
+    if (stage === 'HEAT_TREATMENT') {
+      return card.heat_treatment_required === false || ['COMPLETED', 'SKIPPED'].includes(card.heat_treatment_status);
+    }
+    if (stage === 'RUSTING') {
+      return card.rusting_required !== true || ['COMPLETED', 'SKIPPED'].includes(card.rusting_status);
+    }
+    if (stage === 'COATING') {
+      return (
+        card.coating_required === false ||
+        !card.coating_type ||
+        card.coating_type === 'None' ||
+        ['COMPLETED', 'SKIPPED'].includes(card.coating_status)
+      );
+    }
+    if (stage === 'CNC_QC') {
+      return card.cnc_required === false || card.cnc_status === 'SKIPPED' || card.cnc_qc_status === 'PASS';
+    }
+    if (stage === 'VMC_QC') {
+      return card.vmc_required === false || card.vmc_status === 'SKIPPED' || card.vmc_qc_status === 'PASS';
+    }
+    return true;
+  }
+
+  /**
+   * Strict sequential gating:
+   * Returns a repeated/custom step ONLY when EVERY preceding process in the flow
+   * (including first-occurrence core stages like Heat Treatment, CNC #1, VMC #1) is completed.
+   * Ensures only ONE active step panel appears at a time.
+   */
   getActiveCustomStep(card: any): any {
+    if (!card || ['QUOTE_PO', 'RM_QC', 'COMPLETED', 'SCRAPPED'].includes(card.current_stage)) {
+      return null;
+    }
     const coreStages = ['HEAT_TREATMENT', 'RUSTING', 'CNC_QC', 'VMC_QC', 'COATING'];
-    const seenCore = new Set<string>();
-    const steps: any[] = (Array.isArray(card?.inquiry?.process_flow?.steps) ? card.inquiry.process_flow.steps : [])
-      .filter((s: any) => {
-        const st = String(s?.stage || '').toUpperCase();
-        if (coreStages.includes(st) && !seenCore.has(st)) {
-          seenCore.add(st);
-          return false;
-        }
-        return true;
-      });
+    const allSteps: any[] = this.getEffectiveFlowSteps(card);
+    if (!allSteps.length) return null;
+
     const states = this.customStepStates();
-    for (let i = 0; i < steps.length; i++) {
-      if (states[steps[i].uid] !== 'PASSED') {
-        return { ...steps[i], _idx: i, _total: steps.length };
+    const seenCore = new Set<string>();
+    const totalCustom = allSteps.filter((s: any) => {
+      const st = String(s?.stage || '').toUpperCase();
+      if (coreStages.includes(st) && !seenCore.has(st)) {
+        seenCore.add(st);
+        return false;
+      }
+      return true;
+    }).length;
+
+    const seenWalk = new Set<string>();
+    let customIdx = 0;
+    for (let i = 0; i < allSteps.length; i++) {
+      const step = allSteps[i];
+      const st = String(step?.stage || '').toUpperCase();
+      const isFirstCore = coreStages.includes(st) && !seenWalk.has(st);
+      if (isFirstCore) {
+        seenWalk.add(st);
+        if (!this.isCoreStepDone(card, st)) {
+          // A core stage before any custom step is still pending/active — hide future custom steps!
+          return null;
+        }
+      } else {
+        if (states[step.uid] !== 'PASSED') {
+          return { ...step, _idx: customIdx, _total: totalCustom, _flowOrder: i + 1 };
+        }
+        customIdx += 1;
       }
     }
     return null;
   }
 
   isBlockedByPriorCustomStep(card: any): boolean {
-    const active = this.getActiveCustomStep(card);
-    if (!active) return false;
-    if (['FINAL_INSPECTION', 'MARKING', 'DISPATCH_BILLING', 'COMPLETED'].includes(card?.current_stage)) {
-      return true;
-    }
-    const allSteps: any[] = Array.isArray(card?.inquiry?.process_flow?.steps) ? card.inquiry.process_flow.steps : [];
-    const activeIdx = allSteps.findIndex((s) => s.uid === active.uid);
-    const curIdx = allSteps.findIndex((s) => s.stage === card?.current_stage);
-    return activeIdx !== -1 && curIdx !== -1 && activeIdx < curIdx;
+    return Boolean(this.getActiveCustomStep(card));
   }
 
-  setCustomStepState(step: any, nextState: 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'PASSED'): void {
+  setCustomStepState(step: any, nextState: 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'PASSED', extra: any = {}): void {
     if (!step?.uid) return;
     this.customStepStates.update((m) => ({ ...m, [step.uid]: nextState }));
     const msg =
@@ -1903,6 +2816,7 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
         step_label: step.label || step.stage,
         step_stage: step.stage,
         step_state: nextState,
+        ...extra,
       })
       .subscribe({
         next: (res) => {

@@ -13,10 +13,30 @@
   --glass-border-dark: rgba(255, 255, 255, 0.08);
 }
 
+html,
+body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   font-family: var(--font-sans);
   margin: 0;
   transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Smooth horizontal touch scrolling for tables & filter strips on mobile/tablet */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent iOS auto-zoom when tapping form controls on phones */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Prevent background scrolling when modals or overlays are open */

@@ -4,8 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import * as XLSX from 'xlsx';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
+import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role.constants';
 
 @Component({
   selector: 'app-route-cards',
@@ -13,42 +15,44 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-bold text-slate-900">11-Stage Job Cards</h1>
-          <p class="text-sm text-slate-500 mt-1">Track jobs through Customer PO, RM QC, Optional Heat Treat (In/Out), Optional Rusting (In/Out), CNC, VMC, Optional Coating (In/Out), Final QC, Marking &amp; Dispatch</p>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">11-Stage Job Cards</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">Track jobs through Customer PO, RM QC, Optional Heat Treat (In/Out), Optional Rusting (In/Out), CNC, VMC, Optional Coating (In/Out), Final QC, Marking &amp; Dispatch</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             (click)="exportAllMachineTimeExcel()"
-            class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 hover:border-slate-400 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            class="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 hover:border-slate-400 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
             title="Export CNC & VMC machine execution time for all visible Job Cards to Excel"
           >
             <span class="material-symbols-outlined text-[16px] text-emerald-600">table_view</span>
-            Export Time (Excel)
+            <span class="hidden sm:inline">Export Time (Excel)</span>
+            <span class="sm:hidden">Time XLS</span>
           </button>
           <button
             type="button"
             (click)="exportAllMachineTimePdf()"
-            class="px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            class="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
             title="View & download CNC & VMC machine execution time PDF summary for all visible Job Cards"
           >
             <span class="material-symbols-outlined text-[16px]">schedule</span>
-            Time Report (PDF)
+            <span class="hidden sm:inline">Time Report (PDF)</span>
+            <span class="sm:hidden">Time PDF</span>
           </button>
-          <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
+          <button (click)="openCreateModal()" class="flex-1 sm:flex-none px-4 py-2 sm:py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer whitespace-nowrap">
             + New Job Card
           </button>
         </div>
       </div>
 
-      <!-- Stage Filter Pills -->
-      <div class="flex flex-wrap gap-2">
+      <!-- Stage Filter Pills (scrollable single row on mobile) -->
+      <div class="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         <button
           (click)="selectStage('')"
           [ngClass]="!selectedStage ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'"
-          class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer"
+          class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           All Stages
         </button>
@@ -56,7 +60,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
           <button
             (click)="selectStage(st.key)"
             [ngClass]="selectedStage === st.key ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'"
-            class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {{ st.order }}. {{ st.shortLabel }}
           </button>
@@ -64,9 +68,9 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
       </div>
 
       <!-- Search Bar -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3">
-        <input [(ngModel)]="search" (ngModelChange)="onSearchChange()" placeholder="Search Job Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-[240px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
-        <select [(ngModel)]="statusFilter" (ngModelChange)="load()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm">
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+        <input [(ngModel)]="search" (ngModelChange)="onSearchChange()" placeholder="Search Job Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-0 px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
+        <select [(ngModel)]="statusFilter" (ngModelChange)="load()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm bg-white sm:w-48">
           <option value="">All Statuses</option>
           <option value="ACTIVE">ACTIVE</option>
           <option value="REWORK">REWORK</option>
@@ -77,8 +81,57 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
         </select>
       </div>
 
-      <!-- Job Cards Table -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Mobile Job Cards List (< md) -->
+      <div class="md:hidden space-y-3">
+        @for (rc of routeCards(); track rc.id) {
+          @let mt = getMachineTimeSummary(rc);
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <a [routerLink]="['/job-cards', rc.id]" class="text-emerald-700 font-extrabold text-sm hover:underline">{{ rc.route_card_no }}</a>
+                <p class="font-bold text-slate-900 text-sm truncate mt-0.5">{{ rc.part_name }}</p>
+                <p class="text-xs text-slate-500 truncate">{{ rc.customer?.company_name || rc.customer_name || '—' }} • PO: {{ rc.customer_po_no || 'Pending' }}</p>
+              </div>
+              <span
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                [class.bg-emerald-100]="rc.status === 'COMPLETED' || rc.status === 'ACTIVE'"
+                [class.text-emerald-800]="rc.status === 'COMPLETED' || rc.status === 'ACTIVE'"
+                [class.bg-amber-100]="rc.status === 'REWORK' || rc.status === 'HOLD'"
+                [class.text-amber-800]="rc.status === 'REWORK' || rc.status === 'HOLD'"
+                [class.bg-rose-100]="rc.status === 'SCRAPPED' || rc.status === 'RM_HOLD_RETURN'"
+                [class.text-rose-800]="rc.status === 'SCRAPPED' || rc.status === 'RM_HOLD_RETURN'"
+              >
+                {{ rc.status }}
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold">{{ rc.current_stage }}</span>
+              <span class="text-slate-500">Good/Rej: <strong class="text-slate-800">{{ rc.good_qty }} / {{ rc.rejected_qty }}</strong></span>
+              <span class="text-emerald-700 font-bold ml-auto">⏱ {{ mt.totalFormatted }}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              <a [routerLink]="['/route-cards', rc.id]" class="flex-1 text-center px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Open Console</a>
+              <button (click)="api.openPdf('pdf/route-card/' + rc.id)" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">PDF</button>
+              <button type="button" (click)="openMachineTimeReportPdf(rc)" class="px-2.5 py-2 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">Time</button>
+              @if (isAdmin()) {
+                <button
+                  type="button"
+                  (click)="confirmDeleteJobCard(rc)"
+                  [disabled]="!!rc.invoice_id"
+                  class="px-3 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer disabled:opacity-40"
+                >
+                  Delete
+                </button>
+              }
+            </div>
+          </div>
+        } @empty {
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">No job cards match your filter.</div>
+        }
+      </div>
+
+      <!-- Desktop Job Cards Table (md+) -->
+      <div class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
@@ -165,6 +218,17 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                         Time XLS
                       </button>
                       <button (click)="api.openPdf('pdf/route-card/' + rc.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">PDF</button>
+                      @if (isAdmin()) {
+                        <button
+                          type="button"
+                          (click)="confirmDeleteJobCard(rc)"
+                          [disabled]="!!rc.invoice_id"
+                          class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          [title]="rc.invoice_id ? 'Cannot delete invoiced Job Card' : 'Delete Job Card'"
+                        >
+                          Delete
+                        </button>
+                      }
                     </div>
                   </td>
                 </tr>
@@ -520,9 +584,40 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 })
 export class RouteCardsComponent implements OnInit {
   readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly dialogs = inject(DialogService);
   private readonly notify = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  isAdmin(): boolean {
+    return isAdminRole(this.auth.currentUser());
+  }
+
+  confirmDeleteJobCard(rc: any): void {
+    if (!rc || !this.isAdmin()) return;
+    if (rc.invoice_id) {
+      this.notify.error(`Cannot delete Job Card ${rc.route_card_no} because GST Invoice ${rc.invoice_no || ''} is already generated.`);
+      return;
+    }
+    this.dialogs
+      .confirm({
+        title: `Delete Job Card ${rc.route_card_no}?`,
+        message: `This will permanently delete "${rc.part_name}" and all its stage logs, QC logs, and process movements. Any issued RM stock will be automatically restored to inventory.`,
+        tone: 'danger',
+        confirmText: 'Delete Job Card',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.api.delete<any>(`route-cards/${rc.id}`).subscribe({
+          next: (res) => {
+            this.notify.success(res?.message || `Job Card ${rc.route_card_no} deleted`);
+            this.load();
+          },
+          error: (err) => this.notify.error(err?.error?.error || 'Failed to delete Job Card'),
+        });
+      });
+  }
 
   readonly stages = ROUTE_CARD_STAGES;
   routeCards = signal<any[]>([]);

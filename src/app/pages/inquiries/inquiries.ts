@@ -15,20 +15,20 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
   template: `
     <div class="space-y-6">
       @if (!detailTarget(); as _unused) {
-      <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-bold text-slate-900">Stage 1: Quotations &amp; Cost Estimation</h1>
-          <p class="text-sm text-slate-500 mt-1">Step 1: Create Quote → Step 2: Select Job Card Process Flow → Step 3: Cost Sheet (Selected Processes Only)</p>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Stage 1: Quotations &amp; Cost Estimation</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">Step 1: Create Quote → Step 2: Select Job Card Process Flow → Step 3: Cost Sheet (Selected Processes Only)</p>
         </div>
-        <button (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer">
+        <button (click)="openCreateModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer shrink-0">
           + New Quotation
         </button>
       </div>
 
       <!-- Filter Bar -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
-        <input [(ngModel)]="search" (ngModelChange)="loadInquiries()" placeholder="Search quote code, part, customer..." class="flex-1 min-w-[220px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
-        <select [(ngModel)]="statusFilter" (ngModelChange)="loadInquiries()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm">
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center">
+        <input [(ngModel)]="search" (ngModelChange)="loadInquiries()" placeholder="Search quote code, part, customer..." class="flex-1 min-w-0 px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
+        <select [(ngModel)]="statusFilter" (ngModelChange)="loadInquiries()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-sm bg-white sm:w-44">
           <option value="">All Statuses</option>
           <option value="Draft">Draft</option>
           <option value="Estimated">Estimated</option>
@@ -39,8 +39,61 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
         </select>
       </div>
 
-      <!-- Table -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Mobile Card List (< md) -->
+      <div class="md:hidden space-y-3">
+        @for (inq of inquiries(); track inq.id) {
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  @if (isAdmin()) {
+                    <button type="button" (click)="openDetailView(inq)" class="text-indigo-700 font-extrabold text-sm hover:underline cursor-pointer">
+                      {{ inq.inquiry_code }}
+                    </button>
+                  } @else {
+                    <span class="font-extrabold text-sm text-slate-900">{{ inq.inquiry_code }}</span>
+                  }
+                  <span class="text-[11px] text-slate-400">Rev {{ inq.revision_no || 1 }}</span>
+                </div>
+                <p class="font-semibold text-sm text-slate-800 truncate mt-0.5">{{ inq.company_name || inq.customer_name || '—' }}</p>
+                <p class="text-xs text-slate-500 truncate">{{ inq.part_name || '—' }} {{ inq.material_grade ? '• ' + inq.material_grade : '' }}</p>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 shrink-0">{{ inq.status }}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+              <span class="text-slate-500">Qty: <strong class="text-slate-800">{{ inq.quantity }}</strong></span>
+              @if (inq.latest_estimation; as le) {
+                <span class="font-extrabold text-emerald-700 text-sm">₹{{ le.quoted_price | number: '1.0-2' }}</span>
+              } @else {
+                <span class="text-slate-400 font-semibold">Not Estimated</span>
+              }
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              @if (inq.status !== 'Approved' && inq.status !== 'Converted') {
+                <button
+                  (click)="openFlowModal(inq)"
+                  [ngClass]="inq.process_flow ? 'bg-slate-100 text-slate-700' : 'bg-amber-500 text-white'"
+                  class="flex-1 min-w-[85px] px-2.5 py-2 rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  {{ inq.process_flow ? 'Flow ✓' : 'Select Flow' }}
+                </button>
+              }
+              <button (click)="openEstimateModal(inq)" class="flex-1 min-w-[85px] px-2.5 py-2 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold cursor-pointer">
+                {{ inq.status === 'Approved' || inq.status === 'Converted' ? 'View Cost' : 'Cost Sheet' }}
+              </button>
+              <button (click)="openPdf(inq.id)" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">PDF</button>
+              @if (canDeleteQuotation()) {
+                <button (click)="confirmDeleteQuotation(inq)" class="px-3 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">Delete</button>
+              }
+            </div>
+          </div>
+        } @empty {
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">No quotations found.</div>
+        }
+      </div>
+
+      <!-- Desktop Table (md+) -->
+      <div class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
@@ -120,6 +173,16 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                       <button (click)="openPdf(inq.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">
                         PDF
                       </button>
+                      @if (canDeleteQuotation()) {
+                        <button
+                          type="button"
+                          (click)="confirmDeleteQuotation(inq)"
+                          class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer"
+                          title="Delete Quotation"
+                        >
+                          Delete
+                        </button>
+                      }
                     </div>
                   </td>
                 </tr>
@@ -188,6 +251,15 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               >
                 Print / PDF
               </button>
+              @if (canDeleteQuotation()) {
+                <button
+                  type="button"
+                  (click)="confirmDeleteQuotation(q)"
+                  class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer shadow-sm"
+                >
+                  Delete Quotation
+                </button>
+              }
             </div>
           </div>
 
@@ -291,8 +363,8 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
       <!-- Step 1: Create Quotation Modal -->
       @if (showCreateModal()) {
-        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2.5 sm:p-4">
+          <div class="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto">
             <div>
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Step 1 of 3</span>
               <h2 class="text-lg font-bold text-slate-900">New Quotation / Inquiry</h2>
@@ -367,8 +439,8 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
       <!-- Step 2: Multi-Pass Job Card Process Flow Builder Modal -->
       @if (flowTarget(); as target) {
-        <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[94dvh] flex flex-col overflow-hidden">
             <!-- Header -->
             <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
               <div>
@@ -675,8 +747,8 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
       @if (estimateTarget(); as target) {
         @let flow = target.process_flow;
         @let live = getLiveCostSummary();
-        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200/80">
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5">
+          <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl max-h-[94dvh] flex flex-col overflow-hidden border border-slate-200/80">
             <!-- Modal Header -->
             <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-white">
               <div>
@@ -852,7 +924,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                         </div>
 
                         @if (item.rm_mode !== 'DIRECT') {
-                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                             <div>
                               <label class="block font-bold text-slate-500 mb-1">Raw Weight (kg)</label>
                               <input type="number" min="0" step="any" [(ngModel)]="item.raw_weight_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
@@ -861,15 +933,33 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                               <label class="block font-bold text-slate-500 mb-1">RM Rate (₹/kg)</label>
                               <input type="number" min="0" step="any" [(ngModel)]="item.rm_rate_per_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
                             </div>
-                            <div>
-                              <label class="block font-bold text-slate-500 mb-1">Scrap Weight (kg, Opt)</label>
-                              <input type="number" min="0" step="any" [(ngModel)]="item.scrap_weight_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
-                            </div>
-                            <div>
-                              <label class="block font-bold text-slate-500 mb-1">Scrap Rate (₹/kg)</label>
-                              <input type="number" min="0" step="any" [(ngModel)]="item.scrap_rate_per_kg" class="w-full px-2.5 py-1.5 border rounded-lg bg-white" />
-                            </div>
+                            @if (isAdmin()) {
+                              <div>
+                                <label class="block font-bold text-amber-800 mb-1 flex items-center gap-1">
+                                  <span>Scrap Wt (kg)</span>
+                                  <span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9px] font-extrabold uppercase">Hidden</span>
+                                </label>
+                                <input type="number" min="0" step="any" [(ngModel)]="item.scrap_weight_kg" class="w-full px-2.5 py-1.5 border border-amber-300 rounded-lg bg-amber-50/40" />
+                              </div>
+                              <div>
+                                <label class="block font-bold text-amber-800 mb-1 flex items-center gap-1">
+                                  <span>Scrap Rate (₹/kg)</span>
+                                  <span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9px] font-extrabold uppercase">Hidden</span>
+                                </label>
+                                <input type="number" min="0" step="any" [(ngModel)]="item.scrap_rate_per_kg" class="w-full px-2.5 py-1.5 border border-amber-300 rounded-lg bg-amber-50/40" />
+                              </div>
+                            }
                           </div>
+                          @if (isAdmin() && (item.scrap_weight_kg > 0 || item.scrap_rate_per_kg > 0)) {
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                              <span class="font-semibold">🔒 Internal Only (Hidden from customer PDF &amp; email):</span>
+                              <span class="font-bold">
+                                Gross RM ₹{{ ((item.raw_weight_kg || 0) * (item.rm_rate_per_kg || 0)) | number: '1.0-2' }}
+                                − Scrap ₹{{ ((item.scrap_weight_kg || 0) * (item.scrap_rate_per_kg || 0)) | number: '1.0-2' }}
+                                = Net RM ₹{{ computeItemCost(item, flow).netRm | number: '1.0-2' }}
+                              </span>
+                            </div>
+                          }
                         } @else {
                           <div class="max-w-xs">
                             <label class="block font-bold text-slate-500 mb-1">Direct Raw Material Cost (₹ / Pc)</label>
@@ -1127,8 +1217,8 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
       <!-- 1-Click Convert to Customer PO & Job Card Modal -->
       @if (convertTarget(); as target) {
-        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2.5 sm:p-4">
+          <div class="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto">
             <h2 class="text-lg font-bold text-slate-900">Convert Quote {{ target.inquiry_code }} → Job Card</h2>
 
             <!-- Live Raw Material Stock Availability Check -->
@@ -1304,8 +1394,8 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
       <!-- Centered System Popup: Raw Material Stock Not Available -->
       @if (showStockPopup()) {
-        <div class="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+        <div class="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+          <div class="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl border border-rose-200 max-h-[92dvh] overflow-y-auto">
             <div class="flex items-start gap-3.5">
               <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <span class="material-symbols-outlined text-[26px]">warning</span>
@@ -1425,6 +1515,41 @@ export class InquiriesComponent implements OnInit {
 
   isAdmin(): boolean {
     return this.auth.hasRole(['ADMIN', 'Admin', 'admin']);
+  }
+
+  canDeleteQuotation(): boolean {
+    return (
+      this.isAdmin() ||
+      this.auth.hasPermission('inquiries.delete') ||
+      this.auth.hasPermission('quotation.delete')
+    );
+  }
+
+  confirmDeleteQuotation(inq: any): void {
+    if (!inq || !this.canDeleteQuotation()) return;
+    this.dialogs
+      .confirm({
+        title: `Delete Quotation ${inq.inquiry_code}?`,
+        message:
+          inq.status === 'Converted'
+            ? 'This quotation is marked Converted. If a Job Card is linked, delete the Job Card first before deleting this quotation.'
+            : 'This will permanently delete the quotation along with its drawings and cost estimations. This action cannot be undone.',
+        tone: 'danger',
+        confirmText: 'Delete Quotation',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.api.delete<any>(`inquiries/${inq.id}`).subscribe({
+          next: (res) => {
+            this.notify.success(res?.message || `Quotation ${inq.inquiry_code} deleted`);
+            if (this.detailTarget()?.id === inq.id) {
+              this.detailTarget.set(null);
+            }
+            this.loadInquiries();
+          },
+          error: (err) => this.notify.error(err?.error?.error || 'Failed to delete quotation'),
+        });
+      });
   }
 
   openDetailView(inq: any): void {

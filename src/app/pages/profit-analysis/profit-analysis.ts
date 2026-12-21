@@ -10,12 +10,12 @@ import { ApiService } from '../../core/services/api.service';
   template: `
     <div class="space-y-6">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Actual vs. Estimated Costing &amp; Profitability</h1>
-        <p class="text-sm text-slate-500 mt-1">Compare quoted estimates against actual RM, Heat Treat, machining hours, coating &amp; scrap costs per Route Card</p>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Actual vs. Estimated Costing &amp; Profitability</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">Compare quoted estimates against actual RM, Heat Treat, machining hours, coating &amp; scrap costs per Route Card</p>
       </div>
 
       @if (report(); as r) {
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4">
             <p class="text-xs font-bold uppercase text-slate-400">Total Revenue</p>
             <p class="text-xl font-black text-slate-900 mt-1">₹{{ r.total_revenue | number: '1.0-2' }}</p>
@@ -38,7 +38,36 @@ import { ApiService } from '../../core/services/api.service';
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Mobile Card List (< md) -->
+        <div class="md:hidden space-y-3">
+          @for (rc of r.route_cards; track rc.route_card_id) {
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <a [routerLink]="['/route-cards', rc.route_card_id]" class="text-indigo-700 font-extrabold text-sm hover:underline">{{ rc.route_card_no }}</a>
+                  <p class="font-semibold text-slate-800 truncate">{{ rc.customer_name || '—' }}</p>
+                  <p class="text-slate-500 truncate">{{ rc.part_name }}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold shrink-0">{{ rc.current_stage }}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                <div><span class="text-slate-400">Revenue:</span> <strong>₹{{ rc.revenue | number: '1.0-2' }}</strong></div>
+                <div><span class="text-slate-400">Est:</span> <strong>₹{{ rc.estimated_cost | number: '1.0-2' }}</strong></div>
+                <div><span class="text-slate-400">Actual:</span> <strong>₹{{ rc.actual_cost | number: '1.0-2' }}</strong></div>
+                <div><span class="text-slate-400">Scrap/RW:</span> <strong class="text-rose-600">₹{{ rc.rework_scrap_cost | number: '1.0-2' }}</strong></div>
+              </div>
+              <div class="flex justify-between items-center pt-1.5 border-t border-slate-100 font-bold" [class.text-emerald-700]="rc.profit >= 0" [class.text-rose-600]="rc.profit < 0">
+                <span>Profit</span>
+                <span>₹{{ rc.profit | number: '1.0-2' }} ({{ rc.margin_pct }}%)</span>
+              </div>
+            </div>
+          } @empty {
+            <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">No route cards to analyze yet.</div>
+          }
+        </div>
+
+        <!-- Desktop Table (md+) -->
+        <div class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">

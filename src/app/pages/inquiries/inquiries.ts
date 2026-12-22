@@ -97,7 +97,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                 </button>
               }
               <button (click)="openEstimateModal(inq)" class="flex-1 min-w-[85px] px-2.5 py-2 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold cursor-pointer">
-                {{ inq.status === 'Approved' || inq.status === 'Converted' ? 'View Cost' : 'Cost Sheet' }}
+                {{ isQuoteLocked(inq) ? 'View Cost' : 'Cost Sheet' }}
               </button>
               <button (click)="openPdf(inq.id)" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">PDF</button>
               @if (canDeleteQuotation()) {
@@ -204,7 +204,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                         </button>
                       }
                       <button (click)="openEstimateModal(inq)" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 cursor-pointer whitespace-nowrap">
-                        {{ inq.status === 'Approved' || inq.status === 'Converted' ? 'View Cost' : 'Cost Sheet' }}
+                        {{ isQuoteLocked(inq) ? 'View Cost' : 'Cost Sheet' }}
                       </button>
                       <button (click)="openPdf(inq.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">
                         PDF
@@ -339,7 +339,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               </div>
               <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
                 <p class="text-[11px] font-bold text-emerald-700">Quotation Amount (₹)</p>
-                @if (isAdmin() && q.latest_estimation && q.status !== 'Approved' && q.status !== 'Converted') {
+                @if (isAdmin() && q.latest_estimation && !q.is_invoiced) {
                   <div class="flex items-center gap-1.5 mt-1">
                     <input
                       type="number"
@@ -393,6 +393,28 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800"
               />
             </div>
+            @if (isAdmin()) {
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-500 mb-1">Terms of Delivery (Shown on Quotation PDF)</label>
+                <div class="flex flex-col sm:flex-row gap-2 items-start">
+                  <textarea
+                    [(ngModel)]="adminDeliveryTerms"
+                    rows="2"
+                    placeholder="NOTE: This is Order quantity actual qty will vary , refer Delivery note."
+                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-medium text-slate-800 text-sm"
+                  ></textarea>
+                  <button
+                    type="button"
+                    (click)="saveAdminDeliveryTerms(q)"
+                    [disabled]="savingDeliveryTerms()"
+                    class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    {{ savingDeliveryTerms() ? 'Saving...' : 'Save Terms' }}
+                  </button>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1">Leave blank to use default note on PDF, or enter custom Terms of Delivery.</p>
+              </div>
+            }
           </div>
         </div>
       }
@@ -1234,9 +1256,9 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
 
               <div class="flex items-center gap-2">
                 <button type="button" (click)="estimateTarget.set(null)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold cursor-pointer">
-                  {{ target.status === 'Approved' || target.status === 'Converted' ? 'Close' : 'Cancel' }}
+                  {{ isQuoteLocked(target) ? 'Close' : 'Cancel' }}
                 </button>
-                @if (target.status !== 'Approved' && target.status !== 'Converted') {
+                @if (!isQuoteLocked(target)) {
                   <button type="button" (click)="saveEstimation()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-extrabold shadow-lg cursor-pointer">
                     Calculate &amp; Save
                   </button>
@@ -1543,14 +1565,25 @@ export class InquiriesComponent implements OnInit {
   detailTarget = signal<any>(null);
   approvingQuote = signal(false);
   savingAmount = signal(false);
+  savingDeliveryTerms = signal(false);
   approvePoNo = '';
   adminQuotedPrice = 0;
+  adminDeliveryTerms = '';
   flowTarget = signal<any>(null);
   estimateTarget = signal<any>(null);
   convertTarget = signal<any>(null);
 
   isAdmin(): boolean {
     return this.auth.hasRole(['ADMIN', 'Admin', 'admin']);
+  }
+
+  isQuoteLocked(inq: any): boolean {
+    if (!inq) return true;
+    if (inq.is_invoiced) return true;
+    if (inq.status === 'Approved' || inq.status === 'Converted') {
+      return !this.isAdmin();
+    }
+    return false;
   }
 
   canDeleteQuotation(): boolean {
@@ -1592,7 +1625,26 @@ export class InquiriesComponent implements OnInit {
     if (!this.isAdmin()) return;
     this.approvePoNo = inq?.customer_po_no || '';
     this.adminQuotedPrice = Number(inq?.latest_estimation?.quoted_price || 0);
+    this.adminDeliveryTerms = inq?.notes || '';
     this.detailTarget.set(inq);
+  }
+
+  saveAdminDeliveryTerms(q: any): void {
+    if (!this.isAdmin() || !q) return;
+    this.savingDeliveryTerms.set(true);
+    this.api.patch<any>(`inquiries/${q.id}/delivery-terms`, { notes: this.adminDeliveryTerms }).subscribe({
+      next: (res) => {
+        this.savingDeliveryTerms.set(false);
+        const updated = res?.inquiry || { ...q, notes: this.adminDeliveryTerms.trim() || null };
+        this.detailTarget.set(updated);
+        this.inquiries.update((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+        this.notify.success('Terms of Delivery updated!');
+      },
+      error: (err) => {
+        this.savingDeliveryTerms.set(false);
+        this.notify.error(err.error?.error || 'Failed to update Terms of Delivery');
+      },
+    });
   }
 
   saveAdminQuotedPrice(q: any): void {

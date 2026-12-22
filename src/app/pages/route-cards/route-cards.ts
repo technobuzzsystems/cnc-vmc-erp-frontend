@@ -15,16 +15,16 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="space-y-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">11-Stage Job Cards</h1>
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">11-Stage Job Cards</h1>
           <p class="text-xs sm:text-sm text-slate-500 mt-1">Track jobs through Customer PO, RM QC, Optional Heat Treat (In/Out), Optional Rusting (In/Out), CNC, VMC, Optional Coating (In/Out), Final QC, Marking &amp; Dispatch</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
           <button
             type="button"
             (click)="exportAllMachineTimeExcel()"
-            class="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 hover:border-slate-400 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            class="h-9 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
             title="Export CNC & VMC machine execution time for all visible Job Cards to Excel"
           >
             <span class="material-symbols-outlined text-[16px] text-emerald-600">table_view</span>
@@ -34,38 +34,23 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
           <button
             type="button"
             (click)="exportAllMachineTimePdf()"
-            class="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            class="h-9 px-3.5 rounded-xl bg-indigo-50/80 border border-indigo-200 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 hover:border-indigo-300 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
             title="View & download CNC & VMC machine execution time PDF summary for all visible Job Cards"
           >
             <span class="material-symbols-outlined text-[16px]">schedule</span>
             <span class="hidden sm:inline">Time Report (PDF)</span>
             <span class="sm:hidden">Time PDF</span>
           </button>
-          <button (click)="openCreateModal()" class="flex-1 sm:flex-none px-4 py-2 sm:py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 shadow-sm cursor-pointer whitespace-nowrap">
-            + New Job Card
+          <button
+            (click)="openCreateModal()"
+            class="h-9 px-4 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 shadow-sm transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <span class="material-symbols-outlined text-[17px]">add</span>
+            <span>New Job Card</span>
           </button>
         </div>
       </div>
 
-      <!-- Stage Filter Pills (scrollable single row on mobile) -->
-      <div class="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-        <button
-          (click)="selectStage('')"
-          [ngClass]="!selectedStage ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'"
-          class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
-        >
-          All Stages
-        </button>
-        @for (st of stages; track st.key) {
-          <button
-            (click)="selectStage(st.key)"
-            [ngClass]="selectedStage === st.key ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'"
-            class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {{ st.order }}. {{ st.shortLabel }}
-          </button>
-        }
-      </div>
       <!-- Search Bar -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
         <input [(ngModel)]="search" (ngModelChange)="onSearchChange()" placeholder="Search Job Card No, Part, Customer PO, Heat No..." class="flex-1 min-w-0 px-3.5 py-2 border border-slate-200 rounded-xl text-sm" />
@@ -206,37 +191,57 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
                     </span>
                   </td>
                   <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">{{ rc.good_qty }} / {{ rc.rejected_qty }}</td>
-                  <td class="px-4 py-3 text-right">
-                    <div class="flex items-center justify-end gap-1.5 flex-wrap">
-                      <a [routerLink]="['/route-cards', rc.id]" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 whitespace-nowrap">Open Console</a>
-                      <button
-                        type="button"
-                        (click)="openMachineTimeReportPdf(rc)"
-                        class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold hover:bg-indigo-100 cursor-pointer whitespace-nowrap"
-                        title="Open Machine Execution Time Report (PDF)"
-                      >
-                        Time PDF
-                      </button>
-                      <button
-                        type="button"
-                        (click)="exportSingleMachineTimeExcel(rc)"
-                        class="px-2 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold hover:bg-teal-100 cursor-pointer whitespace-nowrap"
-                        title="Download Machine Execution Time Report (Excel)"
-                      >
-                        Time XLS
-                      </button>
-                      <button (click)="api.openPdf('pdf/route-card/' + rc.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer">PDF</button>
-                      @if (isAdmin()) {
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <div class="inline-flex flex-col items-end gap-1.5">
+                      <div class="flex items-center justify-end gap-1.5">
+                        <a
+                          [routerLink]="['/route-cards', rc.id]"
+                          class="h-7 px-3 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 shadow-2xs transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <span>Open Console</span>
+                          <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+                        </a>
                         <button
                           type="button"
-                          (click)="confirmDeleteJobCard(rc)"
-                          [disabled]="!!rc.invoice_id"
-                          class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                          [title]="rc.invoice_id ? 'Cannot delete invoiced Job Card' : 'Delete Job Card'"
+                          (click)="api.openPdf('pdf/route-card/' + rc.id)"
+                          class="h-7 px-2.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold hover:bg-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                          title="Open Job Card PDF"
                         >
-                          Delete
+                          <span class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
+                          <span>PDF</span>
                         </button>
-                      }
+                      </div>
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          (click)="openMachineTimeReportPdf(rc)"
+                          class="h-7 px-2 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-semibold hover:bg-indigo-100 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                          title="Open Machine Execution Time Report (PDF)"
+                        >
+                          <span class="material-symbols-outlined text-[13px]">schedule</span>
+                          <span>Time PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          (click)="exportSingleMachineTimeExcel(rc)"
+                          class="h-7 px-2 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-semibold hover:bg-teal-100 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                          title="Download Machine Execution Time Report (Excel)"
+                        >
+                          <span class="material-symbols-outlined text-[13px]">table_view</span>
+                          <span>Time XLS</span>
+                        </button>
+                        @if (isAdmin()) {
+                          <button
+                            type="button"
+                            (click)="confirmDeleteJobCard(rc)"
+                            [disabled]="!!rc.invoice_id"
+                            class="h-7 w-7 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 hover:text-rose-700 transition-colors cursor-pointer inline-flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                            [title]="rc.invoice_id ? 'Cannot delete invoiced Job Card' : 'Delete Job Card'"
+                          >
+                            <span class="material-symbols-outlined text-[15px]">delete</span>
+                          </button>
+                        }
+                      </div>
                     </div>
                   </td>
                 </tr>

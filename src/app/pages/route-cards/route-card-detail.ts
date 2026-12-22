@@ -2616,6 +2616,10 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   }
 
   issueRm(): void {
+    if (!this.rmForm?.rm_stock_id && !String(this.rmForm?.rm_heat_number || '').trim()) {
+      this.notify.error('Please select a Raw Material Heat Lot from RM Store first.');
+      return;
+    }
     this.api.post<any>(`route-cards/${this.cardId}/rm-issue`, this.rmForm).subscribe({
       next: (res) => {
         this.card.set(res.data);

@@ -314,6 +314,10 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                       <label class="block text-xs font-bold text-slate-700 mb-1">RM Inspection Remarks / Failure Reason</label>
                       <input [(ngModel)]="qcForm.defect_reason" placeholder="e.g. Chemical & Mechanical Lab Report verified OK, or defect reason" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
                     </div>
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                      <input type="checkbox" [(ngModel)]="sendEmailOnRmQc" class="rounded border-slate-300" />
+                      <span>Send RM QC Passed tracking email to customer</span>
+                    </label>
                     <div class="flex flex-wrap gap-2">
                       <button
                         (click)="submitRmLabQc('PASS')"
@@ -1012,6 +1016,10 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                         <input [(ngModel)]="qcForm.dimension_notes" placeholder="e.g. 100% dimensions verified per drawing, visual & finish OK" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
                       </div>
                     </div>
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                      <input type="checkbox" [(ngModel)]="sendEmailOnFinalQc" class="rounded border-slate-300" />
+                      <span>Send Final QC Passed email to customer</span>
+                    </label>
                     <div class="flex flex-wrap gap-2">
                       <label class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer">
                         📄 Upload CMM Report PDF (Auto-QC)
@@ -1123,6 +1131,10 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                       </button>
                     </div>
                   }
+                  <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input type="checkbox" [(ngModel)]="dispatchForm.send_customer_email" class="rounded border-slate-300" />
+                    <span>Send Dispatch confirmation email to customer</span>
+                  </label>
                   <div class="flex flex-wrap gap-2">
                     @if (!c.invoice_id && isAdmin()) {
                       <button (click)="generateInvoice()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
@@ -1909,8 +1921,10 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   private readonly nowTick = signal(Date.now());
   private timerId: ReturnType<typeof setInterval> | null = null;
   qcForm: any = { passed_qty: 0, rework_qty: 0, rejected_qty: 0, defect_reason: '', dimension_notes: '' };
+  sendEmailOnRmQc = false;
+  sendEmailOnFinalQc = true;
   markForm: any = { marking_serial_from: '', marking_serial_to: '', marking_cost: 0 };
-  dispatchForm: any = { transporter_name: '', vehicle_no: '' };
+  dispatchForm: any = { transporter_name: '', vehicle_no: '', send_customer_email: true };
 
   private cardId = 0;
 
@@ -2926,7 +2940,13 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
   }
 
   submitQc(qcGate: string, decision: string): void {
-    this.api.post<any>(`route-cards/${this.cardId}/qc-gate`, { ...this.qcForm, qc_gate: qcGate, decision }).subscribe({
+    const sendCustomerEmail =
+      qcGate === 'RM_QC'
+        ? !!this.sendEmailOnRmQc
+        : qcGate === 'FINAL_INSPECTION'
+          ? !!this.sendEmailOnFinalQc
+          : false;
+    this.api.post<any>(`route-cards/${this.cardId}/qc-gate`, { ...this.qcForm, qc_gate: qcGate, decision, send_customer_email: sendCustomerEmail }).subscribe({
       next: (res) => { this.card.set(res.data); this.syncFormsFromCard(res.data); this.notify.success(`${qcGate} → ${decision}`); },
       error: (err) => this.notify.error(err.error?.error || 'QC submission failed'),
     });

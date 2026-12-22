@@ -264,6 +264,10 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                   Open Job Cards →
                 </button>
               } @else if (isAdmin()) {
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-bold cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="approveSendEmail" class="rounded border-blue-300" />
+                  <span>Send Order Email</span>
+                </label>
                 <button
                   type="button"
                   (click)="approveAndCreateJobCard(q)"
@@ -1442,9 +1446,15 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               }
             </div>
 
-            <div class="flex justify-end gap-2 pt-2">
-              <button (click)="convertTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
-              <button (click)="confirmConvert()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">Generate Job Card</button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" [(ngModel)]="convertSendEmail" class="rounded border-slate-300" />
+                <span>Send Order Confirmed email to customer</span>
+              </label>
+              <div class="flex gap-2">
+                <button (click)="convertTarget.set(null)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
+                <button (click)="confirmConvert()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">Generate Job Card</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1567,6 +1577,8 @@ export class InquiriesComponent implements OnInit {
   savingAmount = signal(false);
   savingDeliveryTerms = signal(false);
   approvePoNo = '';
+  approveSendEmail = false;
+  convertSendEmail = false;
   adminQuotedPrice = 0;
   adminDeliveryTerms = '';
   flowTarget = signal<any>(null);
@@ -1692,6 +1704,7 @@ export class InquiriesComponent implements OnInit {
     const payload: any = {
       customer_po_no: this.approvePoNo.trim() || undefined,
       priority: 'Normal',
+      send_customer_email: !!this.approveSendEmail,
       ...this.defaultFlowForm(inq.process_flow, inq.latest_estimation),
     };
     if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
@@ -2733,7 +2746,7 @@ export class InquiriesComponent implements OnInit {
 
     const grade = String(target.material_grade || '').trim();
     const runConversion = () => {
-      const payload = { ...this.convertForm };
+      const payload = { ...this.convertForm, send_customer_email: !!this.convertSendEmail };
       if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
       if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
       if (!payload.coating_vendor_id) delete payload.coating_vendor_id;

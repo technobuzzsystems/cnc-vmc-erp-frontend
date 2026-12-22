@@ -646,11 +646,17 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/c
               }
             </div>
 
-            <div class="flex justify-end gap-2 pt-2">
-              <button (click)="showCreate.set(false)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
-              <button (click)="create()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">
-                Create Job Card
-              </button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" [(ngModel)]="sendEmailOnCreate" class="rounded border-slate-300" />
+                <span>Send Order Confirmed email to customer</span>
+              </label>
+              <div class="flex gap-2">
+                <button (click)="showCreate.set(false)" class="px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer">Cancel</button>
+                <button (click)="create()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">
+                  Create Job Card
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -800,6 +806,7 @@ export class RouteCardsComponent implements OnInit {
   statusFilter = '';
   search = '';
   showCreate = signal(false);
+  sendEmailOnCreate = false;
 
   checkingStock = signal(false);
   stockCheck = signal<any>(null);
@@ -1248,6 +1255,7 @@ export class RouteCardsComponent implements OnInit {
           if (!payload.heat_treatment_vendor_id) delete payload.heat_treatment_vendor_id;
           if (!payload.rusting_vendor_id) delete payload.rusting_vendor_id;
           if (!payload.coating_vendor_id) delete payload.coating_vendor_id;
+          payload.send_customer_email = !!this.sendEmailOnCreate;
           this.api.post<any>('route-cards', payload).subscribe({
             next: (res) => {
               this.notify.success(`Job Card ${res.data.route_card_no} created`);

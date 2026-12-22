@@ -157,6 +157,11 @@ import { NotificationService } from '../../core/services/notification.service';
                   </div>
                 </div>
 
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="finalQcDraft[c.id].send_customer_email" class="rounded border-slate-300" />
+                  <span>Send Final QC Passed email to customer</span>
+                </label>
+
                 <div class="flex flex-wrap items-center gap-2">
                   <label class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer shadow-sm">
                     📄 Upload CMM Report PDF (Auto-QC)
@@ -212,7 +217,12 @@ import { NotificationService } from '../../core/services/notification.service';
                       Customer: <strong>{{ c.customer?.company_name || c.customer_name || '—' }}</strong> • PO: <strong>{{ c.customer_po_no || '—' }}</strong>
                     </p>
                   </div>
-                  <div class="flex flex-wrap items-center gap-2">
+                  <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="finalQcDraft[c.id].send_customer_email" class="rounded border-slate-300" />
+                  <span>Send Final QC Passed email to customer</span>
+                </label>
+
+                <div class="flex flex-wrap items-center gap-2">
                     <button
                       (click)="api.openPdf('pdf/pdir/' + c.id)"
                       class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-sm"
@@ -430,6 +440,7 @@ export class FinalInspectionMarkingComponent implements OnInit {
             visual_ok: true,
             coating_ok: true,
             dimension_notes: '',
+            send_customer_email: true,
           };
         }
         done();
@@ -484,6 +495,7 @@ export class FinalInspectionMarkingComponent implements OnInit {
         coating_check_passed: !!f.coating_ok,
         dimension_notes: f.dimension_notes || 'Admin Final Inspection verified',
         defect_reason: decision !== 'PASS' ? f.dimension_notes || `Final QC ${decision}` : undefined,
+        send_customer_email: !!f.send_customer_email,
       })
       .subscribe({
         next: (res) => {

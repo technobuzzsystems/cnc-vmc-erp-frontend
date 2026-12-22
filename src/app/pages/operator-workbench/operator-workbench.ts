@@ -691,6 +691,11 @@ const STAGE_META: Record<OperatorStage, StageMeta> = {
                     </div>
                   </div>
 
+                  <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer pt-1">
+                    <input type="checkbox" [(ngModel)]="dispatchForm.send_customer_email" class="rounded border-slate-300" />
+                    <span>Send Dispatch confirmation email to customer</span>
+                  </label>
+
                   <div class="flex flex-wrap gap-2 pt-2">
                     <button
                       (click)="api.openPdf('pdf/dispatch-pack/' + c.id)"
@@ -927,6 +932,7 @@ export class OperatorWorkbenchComponent implements OnInit, OnDestroy {
     this.dispatchForm = {
       transporter_name: c.transporter_name || '',
       vehicle_no: c.vehicle_no || '',
+      send_customer_email: true,
     };
   }
 
@@ -1084,6 +1090,7 @@ export class OperatorWorkbenchComponent implements OnInit, OnDestroy {
       .post<any>(`route-cards/${cardId}/stage-action`, {
         action: 'DISPATCH_AND_COMPLETE',
         ...this.dispatchForm,
+        send_customer_email: this.dispatchForm.send_customer_email !== false,
       })
       .subscribe({
         next: () => {

@@ -1193,6 +1193,14 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
                   >
                     ✎ Edit RM Rate (Before Invoice)
                   </button>
+                  <button
+                    type="button"
+                    (click)="openCostSheetForCard(c)"
+                    [disabled]="openingCostSheet()"
+                    class="w-full py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {{ openingCostSheet() ? 'Opening Cost Sheet...' : (c.inquiry_id ? '📊 Edit Cost Sheet' : '📊 Create & Link Cost Sheet') }}
+                  </button>
                 }
                 <div class="pt-3 border-t flex gap-2">
                   @if (c.status === 'ACTIVE') {
@@ -1560,13 +1568,23 @@ import { isAdminRole, PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES, stagePlanKeys } fro
               </div>
               @if (isAdmin()) {
                 @if (!c.invoice_id) {
-                  <button
-                    type="button"
-                    (click)="openRmRateEditor(c)"
-                    class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
-                  >
-                    ✎ Edit RM Rate (Before Invoice)
-                  </button>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      (click)="openCostSheetForCard(c)"
+                      [disabled]="openingCostSheet()"
+                      class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {{ openingCostSheet() ? 'Opening...' : (c.inquiry_id ? '📊 Edit Cost Sheet' : '📊 Create Cost Sheet') }}
+                    </button>
+                    <button
+                      type="button"
+                      (click)="openRmRateEditor(c)"
+                      class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      ✎ Edit RM Rate (Before Invoice)
+                    </button>
+                  </div>
                 } @else {
                   <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">
                     🔒 RM Rate Locked (Invoiced: {{ c.invoice_no }})
@@ -1876,6 +1894,7 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
 
   showRmRateEditor = signal(false);
   savingRmRate = signal(false);
+  openingCostSheet = signal(false);
   rmRateForm: { rm_unit_cost: number; rm_issued_qty: number; reason: string } = {
     rm_unit_cost: 0,
     rm_issued_qty: 1,
@@ -2991,6 +3010,32 @@ export class RouteCardDetailComponent implements OnInit, OnDestroy {
     this.activeTab.set('costing');
     this.api.get<any>(`route-cards/${this.cardId}/cost-comparison`).subscribe({
       next: (res) => this.costing.set(res.data),
+    });
+  }
+
+  openCostSheetForCard(c: any): void {
+    if (!c || !this.isAdmin()) return;
+    const returnTo = `/route-cards/${c.id}`;
+    if (c.inquiry_id) {
+      this.router.navigate(['/inquiries'], { queryParams: { openCostSheet: c.inquiry_id, returnTo } });
+      return;
+    }
+    this.openingCostSheet.set(true);
+    this.api.post<any>(`route-cards/${c.id}/ensure-cost-sheet`, {}).subscribe({
+      next: (res) => {
+        this.openingCostSheet.set(false);
+        const inquiryId = res?.data?.inquiry_id;
+        if (inquiryId) {
+          this.card.update((cur) => (cur ? { ...cur, inquiry_id: inquiryId } : cur));
+          this.router.navigate(['/inquiries'], { queryParams: { openCostSheet: inquiryId, returnTo } });
+        } else {
+          this.notify.error('Could not link Cost Sheet to this Job Card.');
+        }
+      },
+      error: (err) => {
+        this.openingCostSheet.set(false);
+        this.notify.error(err?.error?.error || 'Failed to create Cost Sheet for Job Card');
+      },
     });
   }
 }

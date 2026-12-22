@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -847,7 +847,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
                     Edit Flow
                   </button>
                 }
-                <button type="button" (click)="estimateTarget.set(null)" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 font-bold cursor-pointer">✕</button>
+                <button type="button" (click)="closeEstimateModal()" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 font-bold cursor-pointer">✕</button>
               </div>
             </div>
 
@@ -1259,7 +1259,7 @@ import { PROCESS_STAGE_KEYS, ROUTE_CARD_STAGES } from '../../core/constants/role
               </div>
 
               <div class="flex items-center gap-2">
-                <button type="button" (click)="estimateTarget.set(null)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold cursor-pointer">
+                <button type="button" (click)="closeEstimateModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold cursor-pointer">
                   {{ isQuoteLocked(target) ? 'Close' : 'Cancel' }}
                 </button>
                 @if (!isQuoteLocked(target)) {
@@ -1563,6 +1563,7 @@ export class InquiriesComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notify = inject(NotificationService);
   private readonly dialogs = inject(DialogService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   inquiries = signal<any[]>([]);
@@ -2038,6 +2039,8 @@ export class InquiriesComponent implements OnInit {
     this.convertForm.process_sequence = list;
   }
 
+  private returnToUrl: string | null = null;
+
   ngOnInit(): void {
     this.loadInquiries();
     this.api.get<any>('customers', { limit: 200 }).subscribe({
@@ -2046,6 +2049,24 @@ export class InquiriesComponent implements OnInit {
     this.api.get<any>('vendors', { limit: 200 }).subscribe({
       next: (res) => this.vendors.set(res.vendors || res.data || []),
     });
+    const openId = parseInt(this.route.snapshot.queryParamMap.get('openCostSheet') || '', 10);
+    this.returnToUrl = this.route.snapshot.queryParamMap.get('returnTo');
+    if (!Number.isNaN(openId) && openId > 0) {
+      this.api.get<any>(`inquiries/${openId}`).subscribe({
+        next: (inq) => {
+          if (inq?.id) this.openEstimateModal(inq);
+        },
+      });
+    }
+  }
+
+  closeEstimateModal(): void {
+    this.estimateTarget.set(null);
+    if (this.returnToUrl) {
+      const targetUrl = this.returnToUrl;
+      this.returnToUrl = null;
+      this.router.navigateByUrl(targetUrl);
+    }
   }
 
   loadInquiries(): void {
@@ -2642,8 +2663,15 @@ export class InquiriesComponent implements OnInit {
             ? 'Multi-Part Assembly Cost Sheet saved!'
             : '1-Part Cost Sheet saved!'
         );
-        this.estimateTarget.set(null);
-        this.loadInquiries();
+        if (this.returnToUrl) {
+          const targetUrl = this.returnToUrl;
+          this.returnToUrl = null;
+          this.estimateTarget.set(null);
+          this.router.navigateByUrl(targetUrl);
+        } else {
+          this.estimateTarget.set(null);
+          this.loadInquiries();
+        }
       },
       error: (err) => this.notify.error(err.error?.error || 'Failed to save cost sheet'),
     });
